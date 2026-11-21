@@ -177,12 +177,24 @@ enum MenuBuilder {
     private static func buildViewMenu(_ ctx: MenuContext) -> NSMenuItem {
         let menu = NSMenu(title: "View")
 
-        addItem(to: menu, title: "Toggle Surface Tint", key: "", mods: []) {
-            ctx.appDelegate.surfaceTintEnabled.toggle()
-        }
-        addItem(to: menu, title: "Toggle Compact Tabs", key: "", mods: []) {
-            ctx.appDelegate.compactTabs.toggle()
-        }
+        // On/off attributes are named for the attribute and carry a checkmark,
+        // the HIG convention for a setting that is either in effect or not.
+        addToggle(
+            to: menu, title: "Surface Tint",
+            isOn: { ctx.appDelegate.surfaceTintEnabled },
+            handler: {
+                ctx.appDelegate.surfaceTintEnabled.toggle()
+                ctx.appDelegate.saveSession()
+            }
+        )
+        addToggle(
+            to: menu, title: "Compact Tabs",
+            isOn: { ctx.appDelegate.compactTabs },
+            handler: {
+                ctx.appDelegate.compactTabs.toggle()
+                ctx.appDelegate.saveSession()
+            }
+        )
 
         let item = NSMenuItem()
         item.submenu = menu
@@ -277,6 +289,16 @@ enum MenuBuilder {
         menu.addItem(item)
     }
 
+    /// Add a menu item that shows a checkmark while `isOn` is true.
+    private static func addToggle(
+        to menu: NSMenu, title: String,
+        isOn: @escaping () -> Bool, handler: @escaping () -> Void
+    ) {
+        let item = ClosureMenuItem(title: title, keyEquivalent: "", handler: handler)
+        item.isOn = isOn
+        menu.addItem(item)
+    }
+
     /// Look up the trigger for a Ghostty action.
     private static func triggerForMenu(
         action: String, config: Ghostty.Config
@@ -305,9 +327,12 @@ enum MenuBuilder {
     }
 }
 
-/// NSMenuItem subclass that calls a closure when triggered.
-private class ClosureMenuItem: NSMenuItem {
+/// NSMenuItem subclass that calls a closure when triggered. When `isOn` is set
+/// it shows a checkmark for as long as that returns true. The item is its own
+/// target, so AppKit asks it to validate itself each time the menu opens.
+private class ClosureMenuItem: NSMenuItem, NSMenuItemValidation {
     let handler: () -> Void
+    var isOn: (() -> Bool)?
 
     init(title: String, keyEquivalent: String, handler: @escaping () -> Void) {
         self.handler = handler
@@ -323,5 +348,10 @@ private class ClosureMenuItem: NSMenuItem {
 
     @objc private func invoke() {
         handler()
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if let isOn { menuItem.state = isOn() ? .on : .off }
+        return true
     }
 }

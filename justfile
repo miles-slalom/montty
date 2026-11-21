@@ -284,6 +284,14 @@ inspect-palette:
 inspect-session:
     @curl -sf localhost:9876/session | jq .
 
+# Show the View menu items and their checkmarks
+inspect-menu:
+    @curl -sf localhost:9876/menu-state | jq .
+
+# Click a View menu item by title (e.g., "Compact Tabs")
+inspect-menu-invoke title:
+    @curl -sf -X POST --get --data-urlencode 'title={{title}}' localhost:9876/menu-invoke | jq .
+
 # Jump to a surface by leaf ID, or enter jump mode (no arg)
 inspect-jump leaf_id="":
     @curl -sf -X POST localhost:9876/jump -d '{{leaf_id}}' | jq .
