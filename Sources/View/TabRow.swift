@@ -61,10 +61,10 @@ struct TabRow: View {
 
             Spacer(minLength: 0)
         }
-        .opacity(isActive ? 1.0 : 0.9)
+        .opacity(isActive || compact ? 1.0 : 0.9)
         .background(
-            isActive
-                ? Rectangle().fill(activeBackgroundGradient).padding(.trailing, -24)
+            style.backgroundOpacity > 0
+                ? Rectangle().fill(backgroundGradient).padding(.trailing, -24)
                 : nil
         )
         .overlay {
@@ -173,12 +173,16 @@ struct TabRow: View {
 
     private var accentGradient: LinearGradient { paneTint.gradient() }
 
-    private var colorBarColor: Color {
-        isActive ? leadingEdgeColor : leadingEdgeColor.opacity(0.3)
+    private var style: TabRowStyle {
+        TabRowStyle.style(compact: compact, isActive: isActive)
     }
 
-    private var activeBackgroundGradient: LinearGradient {
-        paneTint.gradient(opacity: 0.15)
+    private var colorBarColor: Color {
+        leadingEdgeColor.opacity(style.barOpacity)
+    }
+
+    private var backgroundGradient: LinearGradient {
+        paneTint.gradient(opacity: style.backgroundOpacity)
     }
 }
 
