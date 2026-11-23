@@ -29,6 +29,8 @@ enum ControlCLI {
             fatalError("\(invocation) already exited above; it needs no surface")
         case .showColor(let scope):
             runShowColor(scope: scope, surface: surface, socketPath: socketPath)
+        case .showTabText(let field):
+            runShowTabText(field, surface: surface, socketPath: socketPath)
         case .hook(let event, let hooksVersion):
             runHook(event: event, hooksVersion: hooksVersion, surface: surface, socketPath: socketPath)
         case .control(let command):
@@ -50,7 +52,7 @@ enum ControlCLI {
             runHookSettings(agent: agent, install: true)
         case .uninstallHooks(let agent):
             runHookSettings(agent: agent, install: false)
-        case .control, .showColor, .hook:
+        case .control, .showColor, .showTabText, .hook:
             return
         }
     }
@@ -177,6 +179,15 @@ enum ControlCLI {
     /// Reads the colors back through the existing info command, so no new
     /// wire verb is needed. A scope with no override of its own reports what
     /// it inherits instead, since that is what the pane actually renders.
+    private static func runShowTabText(
+        _ field: TabTextField, surface: String, socketPath: String
+    ) -> Never {
+        let info = requestInfo(surface: surface, socketPath: socketPath)
+        let key = field == .mission ? "mission" : "status_text"
+        print(info[key] as? String ?? "")
+        exit(ExitCode.ok.rawValue)
+    }
+
     private static func runShowColor(
         scope: ControlScope, surface: String, socketPath: String
     ) -> Never {

@@ -154,27 +154,34 @@ enum HookServer {
         } catch ControlRequest.DecodeFailure.legacyHook {
             processHook(String(bytes: data, encoding: .utf8) ?? "")
             return
-        } catch ControlRequest.DecodeFailure.unsupportedVersion {
-            response = .failure("montty CLI is newer than the app")
-        } catch ControlRequest.DecodeFailure.nameTooLong {
-            response = .failure(
-                "tab name is longer than \(ControlWire.maxNameCharacters) characters"
-            )
-        } catch ControlRequest.DecodeFailure.invalidResumeCommand {
-            response = .failure(
-                "resume command must be 1 to \(ResumeCommand.maxCharacters) characters "
-                    + "with no control characters"
-            )
-        } catch ControlRequest.DecodeFailure.invalidNewTab {
-            response = .failure(
-                "new tab needs an absolute directory and a prompt of at most "
-                    + "\(NewTab.maxPromptCharacters) characters with no NUL bytes"
-            )
+        } catch let failure as ControlRequest.DecodeFailure {
+            response = .failure(message(for: failure))
         } catch {
             response = .failure("malformed request")
         }
 
         reply(response, to: clientFD)
+    }
+
+    /// What a client is told when its request would not decode. `legacyHook`
+    /// never reaches here: it is a hook event, not a failed command.
+    private static func message(for failure: ControlRequest.DecodeFailure) -> String {
+        switch failure {
+        case .unsupportedVersion:
+            return "montty CLI is newer than the app"
+        case .nameTooLong:
+            return "tab name is longer than \(ControlWire.maxNameCharacters) characters"
+        case .textTooLong:
+            return "text is longer than \(TabText.maxCharacters) characters; shorten it to one line"
+        case .invalidResumeCommand:
+            return "resume command must be 1 to \(ResumeCommand.maxCharacters) characters "
+                + "with no control characters"
+        case .invalidNewTab:
+            return "new tab needs an absolute directory and a prompt of at most "
+                + "\(NewTab.maxPromptCharacters) characters with no NUL bytes"
+        case .malformed, .legacyHook:
+            return "malformed request"
+        }
     }
 
     private static func reply(_ response: ControlResponse, to clientFD: Int32) {

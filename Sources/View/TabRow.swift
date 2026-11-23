@@ -40,6 +40,13 @@ struct TabRow: View {
                 }
                 detailLines
 
+                if !compact, !tab.statusText.isEmpty {
+                    Text(tab.statusText)
+                        .font(.system(size: detailFontSize))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+
                 if !compact {
                     MinimapView(
                         minimap: info.minimap,
@@ -61,6 +68,7 @@ struct TabRow: View {
 
             Spacer(minLength: 0)
         }
+        .help(TabText.tooltip(mission: tab.mission, status: tab.statusText) ?? "")
         .opacity(isActive || compact ? 1.0 : 0.9)
         .background(
             style.backgroundOpacity > 0

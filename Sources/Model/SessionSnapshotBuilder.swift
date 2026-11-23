@@ -73,7 +73,9 @@ enum SessionSnapshotBuilder {
             leafDirectories: dirs,
             leafColorOverrides: colors,
             leafResumeCommands: resumeCommands,
-            colorOverride: tab.colorOverride
+            colorOverride: tab.colorOverride,
+            mission: tab.mission,
+            statusText: tab.statusText
         )
     }
 }

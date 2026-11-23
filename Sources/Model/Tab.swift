@@ -34,6 +34,13 @@ final class Tab: Identifiable {
     var resumeCommands: [UUID: String] = [:]
     /// Tab-level color override. Beats repo/worktree colors for all surfaces in this tab.
     var colorOverride: PaneTint?
+    /// One line on what this tab is for, written by the session running in it.
+    var mission = ""
+    /// One line on what it is doing now and, when it is stuck, what it waits for.
+    var statusText = ""
+    /// When `statusText` was last set. Not persisted: after a restart the text
+    /// is still true, but how long ago it was written is not known.
+    var statusUpdatedAt: Date?
 
     var displayName: String {
         name.isEmpty ? autoName : name

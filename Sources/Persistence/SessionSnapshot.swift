@@ -160,6 +160,8 @@ struct TabSnapshot: Codable {
     var leafResumeCommands: [UUID: String] = [:]
     /// Tab-level color override, if set.
     var colorOverride: PaneTint?
+    var mission: String = ""
+    var statusText: String = ""
 }
 
 extension TabSnapshot {
@@ -184,5 +186,7 @@ extension TabSnapshot {
             [UUID: String].self, forKey: .leafResumeCommands
         ) ?? [:]
         colorOverride = try container.decodeIfPresent(PaneTint.self, forKey: .colorOverride)
+        mission = try container.decodeIfPresent(String.self, forKey: .mission) ?? ""
+        statusText = try container.decodeIfPresent(String.self, forKey: .statusText) ?? ""
     }
 }

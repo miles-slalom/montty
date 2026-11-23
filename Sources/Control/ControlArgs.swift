@@ -7,6 +7,8 @@ enum ParsedInvocation: Equatable {
     case control(ControlCommand)
     /// `montty <scope> color` with no value: print what that scope resolves to.
     case showColor(ControlScope)
+    /// `montty tab mission` or `montty tab status` with no value: print it.
+    case showTabText(TabTextField)
     /// A Claude Code hook event name, forwarded on the legacy wire format,
     /// with the version of the installed entry that ran it, when it says.
     case hook(event: String, hooksVersion: Int?)
@@ -14,6 +16,11 @@ enum ParsedInvocation: Equatable {
     case uninstallHooks(HookAgent)
     case version
     case help
+}
+
+/// The two free-text lines a tab carries.
+enum TabTextField: Equatable {
+    case mission, status
 }
 
 /// An agent whose own settings `montty install-hooks` knows how to edit.
@@ -54,6 +61,8 @@ enum ControlArgs {
           montty repo    color <spec>      montty repo    color --reset
           montty <scope> color             prints what that scope resolves to
           montty tab     name  <text>      montty tab     name  --reset
+          montty tab     mission <text>    montty tab     mission --reset
+          montty tab     status  <text>    montty tab     status  --reset
           montty tab     new   [--dir <path>] [--name <text>] [--focus]
                                [--claude <prompt>]
           montty surface status <working|waiting|idle|clear>
@@ -69,6 +78,11 @@ enum ControlArgs {
         `tab new` opens a tab beside the one that ran it and leaves you where you
         are unless --focus is given. --claude runs claude in it, seeded with
         <prompt> (an empty prompt runs it unseeded).
+
+        `tab mission` is one line on what a tab is for, and `tab status` one line on
+        what it is doing now or waiting for, at most \(TabText.maxCharacters) characters each. With no
+        value they print the current text. `surface status` is the separate
+        working/waiting/idle indicator.
 
         <spec> is 1 to 3 comma-separated stops. A stop is a palette name
         (green, brightMagenta, neutralBright) or a six-digit hex value with
@@ -119,6 +133,7 @@ enum ControlArgs {
         return ownFlags.contains(first)
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     static func parse(_ arguments: [String]) -> Result<ParsedInvocation, UsageError> {
         guard let first = arguments.first else { return .failure(.noArguments) }
 
@@ -139,6 +154,10 @@ enum ControlArgs {
             return parseColor(scope: scope, value: value)
         case (.tab, "name"):
             return parseName(value)
+        case (.tab, "mission"):
+            return parseTabText(value, field: .mission)
+        case (.tab, "status"):
+            return parseTabText(value, field: .status)
         case (.surface, "status"):
             return parseStatus(value)
         case (.surface, "resume-command"):
@@ -262,6 +281,14 @@ enum ControlArgs {
         guard let value else { return .failure(.missingValue("name")) }
         if value == "--reset" { return .success(.control(.clearName)) }
         return .success(.control(.setName(value)))
+    }
+
+    private static func parseTabText(
+        _ value: String?, field: TabTextField
+    ) -> Result<ParsedInvocation, UsageError> {
+        guard let value else { return .success(.showTabText(field)) }
+        let text: String? = value == "--reset" ? nil : value
+        return .success(.control(field == .mission ? .setMission(text) : .setStatusText(text)))
     }
 
     private static func parseResumeCommand(_ value: String?) -> Result<ParsedInvocation, UsageError> {

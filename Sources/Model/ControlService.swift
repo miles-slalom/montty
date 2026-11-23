@@ -26,6 +26,9 @@ struct ControlState: Equatable {
     var activityStates: [String: ActivityStatus.State]
     var activityWaitingSince: [String: Date]
     var surfaceResumeCommands: [UUID: String]
+    var mission = ""
+    var statusText = ""
+    var statusUpdatedAt: Date?
 }
 
 enum ControlService {
@@ -61,6 +64,10 @@ enum ControlService {
             state.surfaceResumeCommands[target.surfaceID] = command
             return .applied
 
+        case .setMission, .setStatusText:
+            setTabText(command, to: &state, now: now)
+            return .applied
+
         case .setTintStrength:
             // App-wide, not part of any tab's ControlState. AppDelegate.applyControl
             // handles it before a command ever reaches here; this case exists only
@@ -76,6 +83,22 @@ enum ControlService {
         case .info:
             return .read(info(target: target, state: state,
                               gitInfoProvider: gitInfoProvider))
+        }
+    }
+
+    /// Mission and status text are free lines the tab's own session writes
+    /// about itself; clearing one clears its timestamp too.
+    private static func setTabText(
+        _ command: ControlCommand, to state: inout ControlState, now: Date
+    ) {
+        switch command {
+        case .setMission(let text):
+            state.mission = text ?? ""
+        case .setStatusText(let text):
+            state.statusText = text ?? ""
+            state.statusUpdatedAt = text == nil ? nil : now
+        default:
+            break
         }
     }
 
@@ -175,7 +198,9 @@ enum ControlService {
                 )
             },
             status: state.activityStates[target.monttyID].map(\.wireName),
-            resumeCommand: state.surfaceResumeCommands[target.surfaceID]
+            resumeCommand: state.surfaceResumeCommands[target.surfaceID],
+            mission: state.mission.isEmpty ? nil : state.mission,
+            statusText: state.statusText.isEmpty ? nil : state.statusText
         )
     }
 

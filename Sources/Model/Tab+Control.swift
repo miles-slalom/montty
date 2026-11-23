@@ -39,7 +39,10 @@ extension Tab {
             repoColorOverrides: repoColorOverrides,
             activityStates: activityStates,
             activityWaitingSince: activityWaitingSince,
-            surfaceResumeCommands: resumeCommands
+            surfaceResumeCommands: resumeCommands,
+            mission: mission,
+            statusText: statusText,
+            statusUpdatedAt: statusUpdatedAt
         )
         let result = ControlService.apply(
             command, target: target, to: &state,
@@ -51,6 +54,9 @@ extension Tab {
         activityStates = state.activityStates
         activityWaitingSince = state.activityWaitingSince
         resumeCommands = state.surfaceResumeCommands
+        mission = state.mission
+        statusText = state.statusText
+        statusUpdatedAt = state.statusUpdatedAt
         repoColorOverrides = state.repoColorOverrides
         return result
     }

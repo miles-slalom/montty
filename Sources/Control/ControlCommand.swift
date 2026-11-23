@@ -27,6 +27,11 @@ enum ControlCommand: Equatable {
     case clearName
     /// nil clears the entry, matching a hook session-end.
     case setStatus(ActivityStatus.State?)
+    /// What the calling surface's tab is for, as one line. nil clears it.
+    case setMission(String?)
+    /// What the tab is doing now, as one line. nil clears it. Not the activity
+    /// state `setStatus` sets: this is free text a session writes about itself.
+    case setStatusText(String?)
     /// App-wide, not scoped to the calling surface's tab or repo.
     case setTintStrength(Double)
     /// What the calling surface types at its prompt on the next restore. nil
@@ -83,6 +88,8 @@ struct ControlInfo: Codable, Equatable {
     let git: Git?
     let status: String?
     let resumeCommand: String?
+    var mission: String?
+    var statusText: String?
 }
 
 enum ControlResult: Equatable {

@@ -354,6 +354,8 @@ final class WindowUseCases {
         tab.splitRoot = savedTab.splitLayout
         tab.focusedLeafID = savedTab.focusedLeafID
         tab.colorOverride = savedTab.colorOverride
+        tab.mission = savedTab.mission
+        tab.statusText = savedTab.statusText
         window.tabStore.append(tab: tab)
 
         return SplitTree.allLeaves(node: tab.splitRoot).map { leaf in

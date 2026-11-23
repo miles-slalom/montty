@@ -144,7 +144,7 @@ import Testing
         #expect(failure(["tab", "opacity", "0.5"]) == .unknownProperty("opacity"))
         #expect(failure(["surface", "status", "thinking"]) == .unknownStatus("thinking"))
         #expect(failure(["surface", "name", "x"]) == .unknownProperty("name"))
-        #expect(failure(["tab", "status", "idle"]) == .unknownProperty("status"))
+        #expect(failure(["surface", "mission", "x"]) == .unknownProperty("mission"))
         #expect(failure([]) == .noArguments)
     }
 

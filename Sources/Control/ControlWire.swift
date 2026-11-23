@@ -61,6 +61,9 @@ struct ControlRequest: Equatable {
         /// A new-tab request whose directory is not absolute or whose prompt
         /// cannot be an environment variable.
         case invalidNewTab
+        /// A mission or status text past `TabText.maxCharacters`. Rejected
+        /// rather than truncated, for the same reason as `nameTooLong`.
+        case textTooLong
         /// No `cmd` field: a hook event from the shell wrapper, which the
         /// legacy ClaudeHookMessage path still owns.
         case legacyHook
@@ -133,6 +136,10 @@ struct ControlRequest: Equatable {
             return try tintStrengthCommand(value: value)
         case "resumeCommand":
             return try resumeCommand(value: value, isNull: isNull)
+        case "mission":
+            return .setMission(try tabText(value: value, isNull: isNull))
+        case "statusText":
+            return .setStatusText(try tabText(value: value, isNull: isNull))
         default:
             throw DecodeFailure.malformed
         }
@@ -180,11 +187,22 @@ struct ControlRequest: Equatable {
         return .setResumeCommand(command)
     }
 
+    /// A mission or status as one line. Text that is nothing but whitespace
+    /// normalizes to empty, which is the clear form too.
+    private static func tabText(value: Any?, isNull: Bool) throws -> String? {
+        if isNull { return nil }
+        guard let text = value as? String else { throw DecodeFailure.malformed }
+        let line = TabText.normalized(text)
+        guard TabText.isWithinLimit(line) else { throw DecodeFailure.textTooLong }
+        return line.isEmpty ? nil : line
+    }
+
     private static func tintStrengthCommand(value: Any?) throws -> ControlCommand {
         guard let strength = value as? Double else { throw DecodeFailure.malformed }
         return .setTintStrength(strength)
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     func encoded() throws -> Data {
         var root: [String: Any] = ["v": ControlWire.version, "surface": surface]
         switch command {
@@ -220,6 +238,14 @@ struct ControlRequest: Equatable {
             root["cmd"] = "set"
             root["prop"] = "resumeCommand"
             root["value"] = command ?? NSNull()
+        case .setMission(let text):
+            root["cmd"] = "set"
+            root["prop"] = "mission"
+            root["value"] = text ?? NSNull()
+        case .setStatusText(let text):
+            root["cmd"] = "set"
+            root["prop"] = "statusText"
+            root["value"] = text ?? NSNull()
         case .newTab(let spec):
             root["cmd"] = "new-tab"
             root["dir"] = spec.directory
