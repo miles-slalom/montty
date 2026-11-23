@@ -44,6 +44,10 @@ final class Tab: Identifiable {
     /// When `statusText` was last set. Not persisted: after a restart the text
     /// is still true, but how long ago it was written is not known.
     var statusUpdatedAt: Date?
+    /// Whether this tab may list, read and close the others. Only the user
+    /// grants it, through the tab's context menu: no control command sets it,
+    /// because reading other tabs' terminals is a privilege a person hands out.
+    var isOrchestrator = false
 
     var displayName: String {
         name.isEmpty ? autoName : name

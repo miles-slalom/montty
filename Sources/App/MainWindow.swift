@@ -26,6 +26,7 @@ struct MainWindow: View {
                         guard let surfaceID = tab.focusedSurfaceID else { return }
                         appDelegate.applyControl(command, to: tab, surfaceID: surfaceID)
                     },
+                    onSetOrchestrator: { appDelegate.setOrchestrator(tabID: $0, $1) },
                     repoColorOverrides: appDelegate.repoColorOverrides,
                     compactTabs: appDelegate.compactTabs,
                     jumpLabels: appDelegate.jumpState?.leafToLabel ?? [:],

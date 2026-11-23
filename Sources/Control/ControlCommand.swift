@@ -44,9 +44,12 @@ enum ControlCommand: Equatable {
     case info
 }
 
-enum ControlError: String, Codable, Equatable {
+enum ControlError: String, Codable, Equatable, Error {
     case unknownSurface = "unknown surface"
     case notInRepo = "surface is not inside a git repository"
+    /// The command reads or changes other tabs, and the tab it came from has
+    /// not been made an orchestrator by the user.
+    case notOrchestrator = "not an orchestrator tab"
 }
 
 /// Tints are reported as explicit arrays rather than the compact
@@ -92,6 +95,7 @@ struct ControlInfo: Codable, Equatable {
     var statusText: String?
     /// What the pane is waiting for, only while its status is waiting.
     var waitingReason: String?
+    var isOrchestrator = false
 }
 
 enum ControlResult: Equatable {

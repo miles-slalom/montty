@@ -33,6 +33,12 @@ struct TabRow: View {
             VStack(alignment: .leading, spacing: compact ? 1 : 3) {
                 HStack(spacing: 4) {
                     nameView
+                    if tab.isOrchestrator {
+                        Image(systemName: "point.3.connected.trianglepath.dotted")
+                            .font(.system(size: detailFontSize))
+                            .foregroundStyle(.secondary)
+                            .help("Orchestrator tab")
+                    }
                     if compact {
                         Spacer(minLength: 4)
                         compactAccessory

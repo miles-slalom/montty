@@ -1,4 +1,4 @@
-// ABOUTME: Right-click menu for a tab row: rename, close, and the surface, tab, and repo
+// ABOUTME: Right-click menu for a tab row: rename, orchestrator role, close, and the surface, tab, and repo
 // ABOUTME: color override submenus.
 import SwiftUI
 
@@ -7,6 +7,7 @@ struct TabContextMenu: View {
     var repoColorOverrides: [String: PaneTint] = [:]
     let onRename: () -> Void
     let onControl: (ControlCommand) -> Void
+    let onSetOrchestrator: (Bool) -> Void
     let onClose: () -> Void
 
     /// The focused surface's directory, if any. Prefers Claude-reported cwd
@@ -94,6 +95,15 @@ struct TabContextMenu: View {
                 )
             }
         }
+
+        Divider()
+
+        // A checked toggle rather than a command: the role lets a session read
+        // and close other tabs, so only this menu grants it, not the CLI.
+        Toggle("Orchestrator Tab", isOn: Binding(
+            get: { tab.isOrchestrator },
+            set: { onSetOrchestrator($0) }
+        ))
 
         Divider()
 

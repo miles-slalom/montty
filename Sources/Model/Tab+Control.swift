@@ -43,7 +43,8 @@ extension Tab {
             mission: mission,
             statusText: statusText,
             statusUpdatedAt: statusUpdatedAt,
-            waitingReasons: waitingReasons
+            waitingReasons: waitingReasons,
+            isOrchestrator: isOrchestrator
         )
         let result = ControlService.apply(
             command, target: target, to: &state,

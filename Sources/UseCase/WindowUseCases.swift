@@ -356,6 +356,7 @@ final class WindowUseCases {
         tab.colorOverride = savedTab.colorOverride
         tab.mission = savedTab.mission
         tab.statusText = savedTab.statusText
+        tab.isOrchestrator = savedTab.isOrchestrator
         window.tabStore.append(tab: tab)
 
         return SplitTree.allLeaves(node: tab.splitRoot).map { leaf in

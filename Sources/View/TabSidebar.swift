@@ -15,6 +15,8 @@ struct TabSidebar: View {
     /// otherwise learn while the drag is still over it.
     let draggingTabID: () -> UUID?
     let onControl: (Tab, ControlCommand) -> Void
+    /// The user made a tab an orchestrator, or took the role away.
+    let onSetOrchestrator: (UUID, Bool) -> Void
     var repoColorOverrides: [String: PaneTint] = [:]
     /// Rows drop their minimap for a Claude status icon, to fit more tabs.
     var compactTabs = false
@@ -130,6 +132,9 @@ struct TabSidebar: View {
             },
             onControl: { command in
                 onControl(tab, command)
+            },
+            onSetOrchestrator: { isOn in
+                onSetOrchestrator(tab.id, isOn)
             },
             onClose: {
                 onCloseTab(tab.id)

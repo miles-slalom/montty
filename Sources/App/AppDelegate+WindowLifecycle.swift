@@ -130,6 +130,11 @@ extension AppDelegate {
     /// synchronously tear down that surface's view while it is still on the
     /// call stack that invoked us. Closing on the next turn lets that call
     /// stack unwind first.
+    /// The user made a tab an orchestrator, or took the role away.
+    func setOrchestrator(tabID: UUID, _ isOrchestrator: Bool) {
+        apply(useCases.setOrchestrator(tabID: tabID, isOrchestrator))
+    }
+
     func closeWindows(ids: [UUID]) {
         guard !ids.isEmpty else { return }
         let windows = ids.compactMap { controllers[$0]?.window }

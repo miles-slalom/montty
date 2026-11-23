@@ -162,6 +162,7 @@ struct TabSnapshot: Codable {
     var colorOverride: PaneTint?
     var mission: String = ""
     var statusText: String = ""
+    var isOrchestrator: Bool = false
 }
 
 extension TabSnapshot {
@@ -188,5 +189,6 @@ extension TabSnapshot {
         colorOverride = try container.decodeIfPresent(PaneTint.self, forKey: .colorOverride)
         mission = try container.decodeIfPresent(String.self, forKey: .mission) ?? ""
         statusText = try container.decodeIfPresent(String.self, forKey: .statusText) ?? ""
+        isOrchestrator = try container.decodeIfPresent(Bool.self, forKey: .isOrchestrator) ?? false
     }
 }

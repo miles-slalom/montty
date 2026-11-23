@@ -50,6 +50,8 @@ extension DebugServer {
             handleMenuState(connection: connection)
         case ("POST", "/menu-invoke"):
             handleMenuInvoke(query: request.query, connection: connection)
+        case ("POST", "/orchestrator"):
+            handleOrchestrator(query: request.query, connection: connection)
         case ("POST", "/quit"):
             handleQuit(connection: connection)
         default:

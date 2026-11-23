@@ -30,6 +30,8 @@ struct ControlState: Equatable {
     var statusText = ""
     var statusUpdatedAt: Date?
     var waitingReasons: [String: String] = [:]
+    /// Read only: control reports it but never changes it.
+    var isOrchestrator = false
 }
 
 enum ControlService {
@@ -206,7 +208,8 @@ enum ControlService {
             mission: state.mission.isEmpty ? nil : state.mission,
             statusText: state.statusText.isEmpty ? nil : state.statusText,
             waitingReason: state.activityStates[target.monttyID] == .waiting
-                ? state.waitingReasons[target.monttyID] : nil
+                ? state.waitingReasons[target.monttyID] : nil,
+            isOrchestrator: state.isOrchestrator
         )
     }
 

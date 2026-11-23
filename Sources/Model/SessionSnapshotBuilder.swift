@@ -75,7 +75,8 @@ enum SessionSnapshotBuilder {
             leafResumeCommands: resumeCommands,
             colorOverride: tab.colorOverride,
             mission: tab.mission,
-            statusText: tab.statusText
+            statusText: tab.statusText,
+            isOrchestrator: tab.isOrchestrator
         )
     }
 }
