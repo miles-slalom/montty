@@ -108,7 +108,7 @@ enum ControlCLI {
         let input = FileHandle.standardInput.readDataToEndOfFile()
         let payload = (try? JSONSerialization.jsonObject(with: input)) as? [String: Any]
         var message: [String: Any] = ["event": event, "surface": surface]
-        for key in ["cwd", "session_id", "reason"] {
+        for key in ["cwd", "session_id", "reason", "message"] {
             if let value = payload?[key] as? String, !value.isEmpty { message[key] = value }
         }
         if let payload = try? JSONSerialization.data(withJSONObject: message) {

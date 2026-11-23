@@ -42,7 +42,8 @@ extension Tab {
             surfaceResumeCommands: resumeCommands,
             mission: mission,
             statusText: statusText,
-            statusUpdatedAt: statusUpdatedAt
+            statusUpdatedAt: statusUpdatedAt,
+            waitingReasons: waitingReasons
         )
         let result = ControlService.apply(
             command, target: target, to: &state,
@@ -57,6 +58,7 @@ extension Tab {
         mission = state.mission
         statusText = state.statusText
         statusUpdatedAt = state.statusUpdatedAt
+        waitingReasons = state.waitingReasons
         repoColorOverrides = state.repoColorOverrides
         return result
     }

@@ -17,6 +17,9 @@ final class Tab: Identifiable {
     /// Timestamps for when each surface entered `.waiting`, keyed by MONTTY_SURFACE_ID.
     /// Reported by the debug server as how long a surface has waited.
     var activityWaitingSince: [String: Date] = [:]
+    /// What each waiting surface says it is waiting for, keyed by
+    /// MONTTY_SURFACE_ID. Not persisted: it describes a moment.
+    var waitingReasons: [String: String] = [:]
     /// Maps Ghostty surfaceID -> MONTTY_SURFACE_ID for hook routing.
     var surfaceToMonttyID: [UUID: String] = [:]
     /// Per-surface working directories, keyed by surfaceID.
@@ -142,6 +145,7 @@ final class Tab: Identifiable {
               activityStates[monttyID] == .waiting else { return false }
         activityStates[monttyID] = .idle
         activityWaitingSince.removeValue(forKey: monttyID)
+        waitingReasons.removeValue(forKey: monttyID)
         return true
     }
 

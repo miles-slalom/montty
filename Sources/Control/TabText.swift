@@ -15,6 +15,16 @@ enum TabText {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
+    /// Like `normalized`, but text past the cap is cut and ends in an ellipsis
+    /// rather than being refused. For text a client does not choose, such as
+    /// the message in a hook payload, where there is nobody to tell it to
+    /// shorten it.
+    static func truncated(_ text: String) -> String {
+        let line = normalized(text)
+        guard line.count > maxCharacters else { return line }
+        return String(line.prefix(maxCharacters - 1)) + "…"
+    }
+
     /// The sidebar row's hover text, one line per field that is set, or nil
     /// when the tab has neither.
     static func tooltip(mission: String, status: String) -> String? {

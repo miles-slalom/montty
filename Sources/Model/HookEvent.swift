@@ -25,19 +25,24 @@ struct ClaudeHookMessage: Equatable {
     let sessionID: String?
     /// Why a session ended, as Claude Code reports it on `SessionEnd`.
     let reason: String?
+    /// What a `Notification` says Claude is waiting for, as one line, for
+    /// example that it needs permission to use a tool.
+    let notificationMessage: String?
 
     init(
         event: ClaudeHookEvent,
         surface: String,
         cwd: String? = nil,
         sessionID: String? = nil,
-        reason: String? = nil
+        reason: String? = nil,
+        notificationMessage: String? = nil
     ) {
         self.event = event
         self.surface = surface
         self.cwd = cwd
         self.sessionID = sessionID
         self.reason = reason
+        self.notificationMessage = notificationMessage
     }
 
     /// Parse a hook message body. Expects: {"event": "<name>", "surface": "<id>",
@@ -57,13 +62,28 @@ struct ClaudeHookMessage: Equatable {
             surface: surface,
             cwd: nonEmpty(obj["cwd"]),
             sessionID: nonEmpty(obj["session_id"]),
-            reason: nonEmpty(obj["reason"])
+            reason: nonEmpty(obj["reason"]),
+            notificationMessage: nonEmpty(obj["message"]).map(TabText.truncated).flatMap { $0.isEmpty ? nil : $0 }
         )
     }
 
     private static func nonEmpty(_ value: Any?) -> String? {
         guard let text = value as? String, !text.isEmpty else { return nil }
         return text
+    }
+}
+
+/// Tracks what each waiting pane says it is waiting for, keyed by
+/// MONTTY_SURFACE_ID. A reason exists only while the pane waits: a
+/// notification sets it, or clears it when the notification gave none, and any
+/// other event ends it.
+enum WaitingReasonTracker {
+    static func apply(_ message: ClaudeHookMessage, to reasons: inout [String: String]) {
+        if message.event == .notification, let text = message.notificationMessage {
+            reasons[message.surface] = text
+        } else {
+            reasons.removeValue(forKey: message.surface)
+        }
     }
 }
 

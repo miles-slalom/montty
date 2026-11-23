@@ -252,6 +252,7 @@ enum HookServer {
                 if case .applied(let newState) = outcome {
                     newStateLabel = newState.map(\.wireName)
                 }
+                WaitingReasonTracker.apply(message, to: &tab.waitingReasons)
                 HookDirectoryTracker.apply(
                     event: message.event,
                     surfaceID: message.surface,

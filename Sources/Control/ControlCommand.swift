@@ -90,6 +90,8 @@ struct ControlInfo: Codable, Equatable {
     let resumeCommand: String?
     var mission: String?
     var statusText: String?
+    /// What the pane is waiting for, only while its status is waiting.
+    var waitingReason: String?
 }
 
 enum ControlResult: Equatable {

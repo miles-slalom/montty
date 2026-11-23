@@ -29,6 +29,7 @@ struct ControlState: Equatable {
     var mission = ""
     var statusText = ""
     var statusUpdatedAt: Date?
+    var waitingReasons: [String: String] = [:]
 }
 
 enum ControlService {
@@ -117,6 +118,9 @@ enum ControlService {
         case .idle: event = .stop
         case nil: event = .sessionEnd
         }
+        // A status set by hand carries no notification, so any reason left from
+        // the last one would describe a different wait.
+        state.waitingReasons.removeValue(forKey: target.monttyID)
         _ = HookStateMachine.apply(
             event,
             surfaceID: target.monttyID,
@@ -200,7 +204,9 @@ enum ControlService {
             status: state.activityStates[target.monttyID].map(\.wireName),
             resumeCommand: state.surfaceResumeCommands[target.surfaceID],
             mission: state.mission.isEmpty ? nil : state.mission,
-            statusText: state.statusText.isEmpty ? nil : state.statusText
+            statusText: state.statusText.isEmpty ? nil : state.statusText,
+            waitingReason: state.activityStates[target.monttyID] == .waiting
+                ? state.waitingReasons[target.monttyID] : nil
         )
     }
 
