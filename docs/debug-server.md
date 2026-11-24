@@ -12,6 +12,18 @@ just run
 
 The console will print `[DebugServer] Listening on localhost:9876` when ready.
 
+Only one instance can hold the port, and a second one fails to bind without any visible
+error, so every request goes to the first. To run a second build beside it, give that build
+another port. The `just inspect-*` recipes read the same variable.
+
+```bash
+MONTTY_DEBUG_PORT=9877 just run-bg      # this instance listens on 9877
+MONTTY_DEBUG_PORT=9877 just inspect-surfaces
+```
+
+Check which instance answers before sending input: `/surfaces` lists its surfaces and
+`lsof -nP -iTCP:9876 -sTCP:LISTEN` names the process that holds the port.
+
 ## Endpoints
 
 All endpoints that interact with a surface accept an optional `?surface=<uuid>` query parameter. If omitted, the focused surface is used. Use `GET /surfaces` to discover available surface UUIDs.

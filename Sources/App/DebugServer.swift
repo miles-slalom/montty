@@ -1,5 +1,6 @@
 // ABOUTME: Debug-only HTTP server for programmatic terminal interaction.
-// ABOUTME: Exposes /surfaces, /type, /key, /screen, /screenshot, /state, /action on localhost:9876.
+// ABOUTME: Exposes /surfaces, /type, /key, /screen, /screenshot, /state, /action on localhost,
+// ABOUTME: port 9876 unless MONTTY_DEBUG_PORT says otherwise.
 #if DEBUG
 import AppKit
 import GhosttyKit
@@ -13,7 +14,8 @@ enum DebugServer {
     // MARK: - Lifecycle
     static func start() {
         let params = NWParameters.tcp
-        params.requiredLocalEndpoint = NWEndpoint.hostPort(host: .ipv4(.loopback), port: 9876)
+        let port = NWEndpoint.Port(rawValue: UInt16(clamping: AppDelegate.hookPort)) ?? 9876
+        params.requiredLocalEndpoint = NWEndpoint.hostPort(host: .ipv4(.loopback), port: port)
 
         do {
             let listener = try NWListener(using: params)
@@ -23,7 +25,7 @@ enum DebugServer {
             listener.stateUpdateHandler = { state in
                 switch state {
                 case .ready:
-                    print("[DebugServer] Listening on localhost:9876")
+                    print("[DebugServer] Listening on localhost:\(AppDelegate.hookPort)")
                 case .failed(let error):
                     print("[DebugServer] Failed: \(error)")
                 default:

@@ -136,6 +136,8 @@ generate:
 # Build output lives outside the project tree to avoid iCloud resource forks
 # that break codesign.
 build_dir := "/tmp/montty-build"
+# The debug server's port. Set MONTTY_DEBUG_PORT to run a second instance beside the first.
+debug_port := env("MONTTY_DEBUG_PORT", "9876")
 
 # Build the app
 # Depends on `generate` because montty.xcodeproj is gitignored and lists its
@@ -206,15 +208,15 @@ kill:
         echo "Force-killed $killed debug Montty instance(s)"
     fi
 
-# -- Debug server inspection (localhost:9876, debug builds only) --
+# -- Debug server inspection (localhost, MONTTY_DEBUG_PORT or 9876, debug builds only) --
 
 # List all terminal surfaces
 inspect-surfaces:
-    @curl -sf localhost:9876/surfaces | jq .
+    @curl -sf localhost:{{debug_port}}/surfaces | jq .
 
 # List open windows with their key state and tab count
 inspect-windows:
-    @curl -sf localhost:9876/surfaces | jq 'group_by(.window_id) | map({window_id: .[0].window_id, is_key: .[0].window_is_key, frame: .[0].window_frame, surfaces: length})'
+    @curl -sf localhost:{{debug_port}}/surfaces | jq 'group_by(.window_id) | map({window_id: .[0].window_id, is_key: .[0].window_is_key, frame: .[0].window_frame, surfaces: length})'
 
 # Every process descended from a dev-build montty: the login/shell pair for
 # each open pane, plus whatever a pane is currently running. A leak check is
@@ -254,79 +256,79 @@ inspect-shells:
 
 # Send text to the running terminal
 inspect-type text surface="":
-    @curl -sf -X POST 'localhost:9876/type{{ if surface != "" { "?surface=" + surface } else { "" } }}' -d '{{text}}'
+    @curl -sf -X POST 'localhost:{{debug_port}}/type{{ if surface != "" { "?surface=" + surface } else { "" } }}' -d '{{text}}'
 
 # Send a key event (e.g., return, ctrl+c, tab, escape)
 inspect-key key surface="":
-    @curl -sf -X POST 'localhost:9876/key{{ if surface != "" { "?surface=" + surface } else { "" } }}' -d '{{key}}'
+    @curl -sf -X POST 'localhost:{{debug_port}}/key{{ if surface != "" { "?surface=" + surface } else { "" } }}' -d '{{key}}'
 
 # Read visible terminal text
 inspect-screen surface="":
-    @curl -sf 'localhost:9876/screen{{ if surface != "" { "?surface=" + surface } else { "" } }}' | jq .
+    @curl -sf 'localhost:{{debug_port}}/screen{{ if surface != "" { "?surface=" + surface } else { "" } }}' | jq .
 
 # Capture terminal screenshot (brings app to front for full-resolution capture)
 inspect-screenshot surface="" path=(".llm/inspect/screenshot-" + `date +%Y%m%d-%H%M%S` + ".png"):
-    @osascript -e 'tell application "Montty" to activate' && sleep 0.3 && mkdir -p .llm/inspect && curl -sf 'localhost:9876/screenshot{{ if surface != "" { "?surface=" + surface } else { "" } }}' -o '{{path}}' && echo '{{path}}'
+    @osascript -e 'tell application "Montty" to activate' && sleep 0.3 && mkdir -p .llm/inspect && curl -sf 'localhost:{{debug_port}}/screenshot{{ if surface != "" { "?surface=" + surface } else { "" } }}' -o '{{path}}' && echo '{{path}}'
 
 # Get terminal state (title, pwd, size)
 inspect-state surface="":
-    @curl -sf 'localhost:9876/state{{ if surface != "" { "?surface=" + surface } else { "" } }}' | jq .
+    @curl -sf 'localhost:{{debug_port}}/state{{ if surface != "" { "?surface=" + surface } else { "" } }}' | jq .
 
 # Trigger a Ghostty action (e.g., new_tab, close_tab, "goto_tab:1")
 inspect-action action surface="":
-    @curl -sf -X POST 'localhost:9876/action{{ if surface != "" { "?surface=" + surface } else { "" } }}' -d '{{action}}' | jq .
+    @curl -sf -X POST 'localhost:{{debug_port}}/action{{ if surface != "" { "?surface=" + surface } else { "" } }}' -d '{{action}}' | jq .
 
 # Debug: show tab palette colors and API status
 inspect-palette:
-    @curl -sf 'localhost:9876/palette' | jq .
+    @curl -sf 'localhost:{{debug_port}}/palette' | jq .
 
 # The session snapshot montty would write right now
 inspect-session:
-    @curl -sf localhost:9876/session | jq .
+    @curl -sf localhost:{{debug_port}}/session | jq .
 
 # Show the View menu items and their checkmarks
 inspect-menu:
-    @curl -sf localhost:9876/menu-state | jq .
+    @curl -sf localhost:{{debug_port}}/menu-state | jq .
 
 # Click a View menu item by title (e.g., "Compact Tabs")
 inspect-menu-invoke title:
-    @curl -sf -X POST --get --data-urlencode 'title={{title}}' localhost:9876/menu-invoke | jq .
+    @curl -sf -X POST --get --data-urlencode 'title={{title}}' localhost:{{debug_port}}/menu-invoke | jq .
 
 # Jump to a surface by leaf ID, or enter jump mode (no arg)
 inspect-jump leaf_id="":
-    @curl -sf -X POST localhost:9876/jump -d '{{leaf_id}}' | jq .
+    @curl -sf -X POST localhost:{{debug_port}}/jump -d '{{leaf_id}}' | jq .
 
 # Move a tab to a window (a reorder if it is already there), as a sidebar drop does
 inspect-move-tab tab window index="":
-    @curl -sf -X POST 'localhost:9876/move-tab?tab={{tab}}&window={{window}}{{ if index != "" { "&index=" + index } else { "" } }}' | jq .
+    @curl -sf -X POST 'localhost:{{debug_port}}/move-tab?tab={{tab}}&window={{window}}{{ if index != "" { "&index=" + index } else { "" } }}' | jq .
 
 # Release a tab drag at a screen point (origin bottom-left); over empty space it tears the tab off
 inspect-tear-off tab x y:
-    @curl -sf -X POST 'localhost:9876/tear-off?tab={{tab}}&x={{x}}&y={{y}}' | jq .
+    @curl -sf -X POST 'localhost:{{debug_port}}/tear-off?tab={{tab}}&x={{x}}&y={{y}}' | jq .
 
 # Left-click the center of a surface through the app event queue
 inspect-click surface="":
-    @curl -sf -X POST 'localhost:9876/click{{ if surface != "" { "?surface=" + surface } else { "" } }}' | jq .
+    @curl -sf -X POST 'localhost:{{debug_port}}/click{{ if surface != "" { "?surface=" + surface } else { "" } }}' | jq .
 
 # Show current jump mode state (labels, buffer)
 inspect-jump-state:
-    @curl -sf localhost:9876/jump-state | jq .
+    @curl -sf localhost:{{debug_port}}/jump-state | jq .
 
 # Show Claude hook event log (last 200 events received by montty)
 inspect-hook-log:
-    @curl -sf localhost:9876/hook-log | jq .
+    @curl -sf localhost:{{debug_port}}/hook-log | jq .
 
 # Show current per-surface Claude Code state
 inspect-claude-states:
-    @curl -sf localhost:9876/claude-states | jq .
+    @curl -sf localhost:{{debug_port}}/claude-states | jq .
 
 # Debug: show app icon state (applicationIconImage, NSImage(named:), LaunchServices)
 inspect-icon:
-    @curl -sf localhost:9876/icon | jq .
+    @curl -sf localhost:{{debug_port}}/icon | jq .
 
 # Quit the debug build through the real Cmd-Q path, saving the session
 inspect-quit:
-    @curl -sf -X POST localhost:9876/quit | jq .
+    @curl -sf -X POST localhost:{{debug_port}}/quit | jq .
 
 # Build the demo world and open montty on it, for judging the screenshot layout
 demo:

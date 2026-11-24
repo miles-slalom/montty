@@ -167,8 +167,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, Observab
 
     // MARK: - Tab lifecycle
 
-    /// Port for the debug HTTP server (debug builds only).
-    static let hookPort = 9876
+    /// Port for the debug HTTP server (debug builds only). Two running instances
+    /// cannot share it, and the second fails to bind without saying so, so a
+    /// build that must run beside another sets MONTTY_DEBUG_PORT.
+    static let hookPort = ProcessInfo.processInfo.environment["MONTTY_DEBUG_PORT"].flatMap(Int.init) ?? 9876
 
     /// The app's own executable, which also answers to the montty CLI
     /// grammar, so a pane can reach it by absolute path regardless of PATH.
