@@ -5,6 +5,30 @@ import AppKit
 import Network
 
 extension DebugServer {
+    /// The routes for the menu, tab roles and the dashboard. Returns whether `request` was one of them,
+    /// so the main router stays short.
+    static func routeAuxiliary(_ request: HTTPRequest, connection: NWConnection) -> Bool {
+        switch (request.method, request.path) {
+        case ("GET", "/menu-state"):
+            handleMenuState(connection: connection)
+        case ("POST", "/menu-invoke"):
+            handleMenuInvoke(query: request.query, connection: connection)
+        case ("POST", "/orchestrator"):
+            handleOrchestrator(query: request.query, connection: connection)
+        case ("GET", "/dashboard"):
+            handleDashboard(connection: connection)
+        case ("POST", "/dashboard-open"):
+            handleDashboardOpen(connection: connection)
+        case ("POST", "/dashboard-click"):
+            handleDashboardClick(query: request.query, connection: connection)
+        case ("GET", "/dashboard-screenshot"):
+            handleDashboardScreenshot(connection: connection)
+        default:
+            return false
+        }
+        return true
+    }
+
     /// Make `?tab=<tab id>` an orchestrator, or with `&on=0` take the role away,
     /// through the same call the tab context menu makes.
     static func handleOrchestrator(query: [String: String], connection: NWConnection) {

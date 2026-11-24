@@ -286,6 +286,22 @@ inspect-palette:
 inspect-session:
     @curl -sf localhost:{{debug_port}}/session | jq .
 
+# The dashboard's snapshot: every tab, counts, the orchestrator panel and recent events
+inspect-dashboard:
+    @curl -sf localhost:{{debug_port}}/dashboard | jq .
+
+# Open the dashboard window
+inspect-dashboard-open:
+    @curl -sf -X POST localhost:{{debug_port}}/dashboard-open | jq .
+
+# Click row N (from 0) of the dashboard's table, in the page
+inspect-dashboard-click index:
+    @curl -sf -X POST 'localhost:{{debug_port}}/dashboard-click?index={{index}}' | jq .
+
+# Capture the dashboard window to a file
+inspect-dashboard-screenshot file="dashboard.png":
+    @curl -sf localhost:{{debug_port}}/dashboard-screenshot -o {{file}} && echo "wrote {{file}}"
+
 # Show the View menu items and their checkmarks
 inspect-menu:
     @curl -sf localhost:{{debug_port}}/menu-state | jq .

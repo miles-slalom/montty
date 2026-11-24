@@ -22,7 +22,8 @@ extension AppDelegate {
             return outcome(useCases.closeTarget(callerMonttyID: callerMonttyID, request)) { tabID in
                 // No confirm prompt: the orchestrator made the decision, and the
                 // use case has already refused a tab that is working.
-                closeTab(id: tabID)
+                let caller = registry.locate(monttyID: callerMonttyID)?.tab.displayName
+                closeTab(id: tabID, closedBy: caller)
                 return .closed(tabID: tabID.uuidString)
             }
         default:

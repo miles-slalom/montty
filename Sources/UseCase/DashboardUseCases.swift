@@ -41,10 +41,14 @@ extension WindowUseCases {
 
     /// The dashboard window closed. `frame` is where it stood, which only the
     /// shell can read.
+    ///
+    /// While quitting, AppKit closes every window, but the user did not close
+    /// this one: the session was saved with it open, and it should come back.
     func dashboardWindowDidClose(frame: WindowFrame) -> WindowOutcome {
+        guard !isTerminating else { return WindowOutcome() }
         dashboard.isOpen = false
         dashboard.frame = frame
-        return isTerminating ? WindowOutcome() : savingOutcome()
+        return savingOutcome()
     }
 
     private func savingOutcome() -> WindowOutcome {

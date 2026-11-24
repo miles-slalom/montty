@@ -21,6 +21,10 @@ targets:
     sources:
       - path: Sources
       - path: AppIcon.icon
+      # The dashboard page, copied into the bundle as a folder so it loads as dashboard/index.html.
+      - path: Resources/dashboard
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.montty.app

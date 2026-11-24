@@ -28,6 +28,9 @@ extension AppDelegate {
         for (surfaceID, view) in surfaces {
             if let pwd = view.pwd { directories[surfaceID] = pwd }
         }
+        if let live = dashboardController?.window.frame {
+            useCases.dashboard.frame = WindowFrame(live)
+        }
         return useCases.snapshot(
             surfaceTint: SurfaceTintSettings(
                 enabled: surfaceTintEnabled, strength: surfaceTintStrength

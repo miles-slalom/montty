@@ -218,6 +218,12 @@ enum MenuBuilder {
             keyEquivalent: "")
         menu.addItem(.separator())
 
+        // No key equivalent: the obvious ones are taken by Ghostty's default bindings.
+        addItem(to: menu, title: "Dashboard", key: "", mods: []) {
+            ctx.appDelegate.openDashboardFromMenu()
+        }
+        menu.addItem(.separator())
+
         // Select split
         let selectMenu = NSMenu(title: "Select Split")
         addAction(to: selectMenu, title: "Previous", action: "goto_split:previous", ctx: ctx)

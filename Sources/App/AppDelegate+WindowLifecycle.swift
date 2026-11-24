@@ -29,6 +29,7 @@ extension AppDelegate {
             controllers[id]?.window.makeKeyAndOrderFront(nil)
             focusActiveSurface()
         }
+        if outcome.openDashboard { openDashboardWindow(makeKey: false) }
         if outcome.save { saveSession() }
         if outcome.quit { NSApp.terminate(nil) }
     }

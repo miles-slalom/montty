@@ -36,6 +36,12 @@ struct DashboardSnapshot: Encodable, Equatable {
     let panelHTML: String
     let events: [DashboardEvent]
 
+    /// Whether `other` shows the same thing, ignoring when it was taken, so a
+    /// page that already shows this is not pushed it again.
+    func sameContent(as other: DashboardSnapshot) -> Bool {
+        counts == other.counts && tabs == other.tabs && panelHTML == other.panelHTML && events == other.events
+    }
+
     func encoded() throws -> Data {
         let encoder = JSONEncoder()
         encoder.keyEncodingStrategy = .convertToSnakeCase

@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Nothing here may reach the network: the only content that can arrive is the snapshot montty
+     pushes in, and the orchestrator's panel, which renders in a sandboxed frame with no scripts. -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src about:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>montty dashboard</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page:           #f9f9f7;
+    --surface:        #fcfcfb;
+    --text-primary:   #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted:     #898781;
+    --hairline:       #e1e0d9;
+    --ring:           rgba(11, 11, 11, 0.10);
+    --hover:          rgba(11, 11, 11, 0.04);
+    --focus:          #2a78d6;
+    /* Status is reserved and fixed. Only "waiting" is a status; working wears the first categorical hue as a
+       plain accent so no state is dressed up as good or bad. */
+    --status-warning: #fab219;
+    --accent-working: #2a78d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page:           #0d0d0d;
+      --surface:        #1a1a19;
+      --text-primary:   #f0efec;
+      --text-secondary: #c3c2b7;
+      --hairline:       #2c2c2a;
+      --ring:           rgba(255, 255, 255, 0.10);
+      --hover:          rgba(255, 255, 255, 0.05);
+      --focus:          #3987e5;
+      --accent-working: #3987e5;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--page); color: var(--text-primary); }
+  body { font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 20px 24px 32px; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0; }
+  h2 { font-size: 13px; font-weight: 600; margin: 0 0 8px; }
+  .muted { color: var(--text-muted); }
+  header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 16px; }
+  section { margin-top: 24px; }
+  .card { background: var(--surface); border-radius: 8px; box-shadow: 0 0 0 1px var(--ring); }
+
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .tile { padding: 14px 16px; }
+  .tile .label { display: flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+  .tile .value { font-size: 32px; font-weight: 600; line-height: 1.15; margin-top: 4px; }
+  .tile .note { color: var(--text-muted); font-size: 12px; }
+
+  svg.icon { width: 14px; height: 14px; flex: none; }
+  .icon-waiting { fill: var(--status-warning); }
+  .icon-idle { fill: none; stroke: var(--text-muted); stroke-width: 1.6; }
+  .icon-working { fill: var(--accent-working); }
+  .icon-none { fill: var(--text-muted); }
+
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th, td { text-align: left; padding: 8px 12px; vertical-align: top; }
+  th { color: var(--text-muted); font-weight: 500; font-size: 12px; border-bottom: 1px solid var(--hairline); }
+  tbody tr { cursor: pointer; border-top: 1px solid var(--hairline); }
+  tbody tr:first-child { border-top: 0; }
+  tbody tr:hover { background: var(--hover); }
+  tbody tr:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  td.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .name .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .chip { width: 10px; height: 10px; border-radius: 3px; flex: none; background: var(--text-muted); }
+  .badge { color: var(--text-muted); flex: none; }
+  .state { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .since { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .empty { padding: 24px; text-align: center; color: var(--text-muted); }
+
+  iframe.panel { width: 100%; height: 280px; border: 0; border-radius: 8px; background: var(--surface);
+                 box-shadow: 0 0 0 1px var(--ring); resize: vertical; display: block; }
+  ul.events { list-style: none; margin: 0; padding: 4px 0; }
+  ul.events li { display: flex; gap: 12px; padding: 4px 12px; }
+  ul.events time { color: var(--text-muted); font-variant-numeric: tabular-nums; flex: none; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>All tabs</h1>
+  <span class="muted" id="updated" aria-live="off"></span>
+</header>
+
+<div class="tiles" role="group" aria-label="Tabs by state">
+  <div class="card tile" id="tile-waiting"><div class="label"></div><div class="value">0</div><div class="note"></div></div>
+  <div class="card tile" id="tile-idle"><div class="label"></div><div class="value">0</div><div class="note"></div></div>
+  <div class="card tile" id="tile-working"><div class="label"></div><div class="value">0</div><div class="note"></div></div>
+</div>
+
+<section>
+  <div class="card">
+    <table id="tabs">
+      <caption class="muted" style="text-align:left;padding:10px 12px 0">
+        Waiting first, then idle, then working. Click a tab to go to it.
+      </caption>
+      <thead>
+        <tr>
+          <th style="width:25%">Tab</th>
+          <th class="num" style="width:5%">Win</th>
+          <th style="width:15%">Activity</th>
+          <th style="width:27%">Status</th>
+          <th style="width:28%">Mission</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <div class="empty" id="empty" hidden>No tabs.</div>
+  </div>
+</section>
+
+<section id="panel-section" hidden>
+  <h2>Orchestrator</h2>
+  <iframe class="panel" id="panel" title="Orchestrator panel" sandbox></iframe>
+</section>
+
+<section id="events-section" hidden>
+  <h2>Recent events</h2>
+  <div class="card"><ul class="events" id="events"></ul></div>
+</section>
+
+<script>
+(function () {
+  "use strict";
+
+  var SVG = "http://www.w3.org/2000/svg";
+  var STATES = {
+    waiting: { label: "Waiting", note: "need you", shape: "waiting" },
+    idle:    { label: "Idle",    note: "ready for the next prompt", shape: "idle" },
+    working: { label: "Working", note: "busy", shape: "working" },
+    none:    { label: "No session", note: "", shape: "none" }
+  };
+
+  // A status mark is always an icon plus a word, never a color alone. Shapes differ so the three read apart
+  // without color: a triangle, a ring, a dot.
+  function icon(state) {
+    var svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("viewBox", "0 0 14 14");
+    svg.setAttribute("class", "icon icon-" + STATES[state].shape);
+    svg.setAttribute("aria-hidden", "true");
+    var shape;
+    if (state === "waiting") {
+      shape = document.createElementNS(SVG, "path");
+      shape.setAttribute("d", "M7 1.5 13 12H1z");
+    } else if (state === "idle") {
+      shape = document.createElementNS(SVG, "circle");
+      shape.setAttribute("cx", "7"); shape.setAttribute("cy", "7"); shape.setAttribute("r", "5");
+    } else {
+      shape = document.createElementNS(SVG, "circle");
+      shape.setAttribute("cx", "7"); shape.setAttribute("cy", "7"); shape.setAttribute("r", "4.5");
+    }
+    svg.appendChild(shape);
+    return svg;
+  }
+
+  function text(tag, className, value) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = value;
+    return node;
+  }
+
+  function duration(seconds) {
+    seconds = Math.max(0, Math.floor(seconds));
+    if (seconds < 60) return seconds + "s";
+    var minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return minutes + "m";
+    var hours = Math.floor(minutes / 60);
+    return hours + "h " + (minutes % 60) + "m";
+  }
+
+  function post(message) {
+    var bridge = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.montty;
+    if (bridge) bridge.postMessage(message);
+  }
+
+  function renderTiles(counts) {
+    ["waiting", "idle", "working"].forEach(function (state) {
+      var tile = document.getElementById("tile-" + state);
+      var label = tile.querySelector(".label");
+      label.replaceChildren(icon(state), text("span", "", STATES[state].label));
+      tile.querySelector(".value").textContent = String(counts[state] || 0);
+      tile.querySelector(".note").textContent = STATES[state].note;
+    });
+  }
+
+  function statusCell(row) {
+    var cell = document.createElement("td");
+    cell.className = "clip";
+    var line = row.status_text;
+    if (!line && row.activity === "waiting" && row.waiting_reason) line = row.waiting_reason;
+    cell.textContent = line || "";
+    if (!line) cell.className += " muted";
+    cell.title = [row.status_text, row.waiting_reason].filter(Boolean).join("\n");
+    return cell;
+  }
+
+  function renderRow(row) {
+    var tr = document.createElement("tr");
+    tr.tabIndex = 0;
+    tr.setAttribute("role", "button");
+    tr.setAttribute("aria-label", "Go to " + row.name);
+    var go = function () { post({ type: "focus", tab_id: row.tab_id }); };
+    tr.addEventListener("click", go);
+    tr.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); go(); }
+    });
+
+    var name = document.createElement("td");
+    var wrap = document.createElement("div");
+    wrap.className = "name";
+    var chip = document.createElement("span");
+    chip.className = "chip";
+    if (/^#[0-9a-fA-F]{6}$/.test(row.color_hex || "")) chip.style.background = row.color_hex;
+    wrap.appendChild(chip);
+    wrap.appendChild(text("span", "text", row.name));
+    if (row.is_orchestrator) {
+      var badge = text("span", "badge", "orchestrator");
+      badge.title = "Orchestrator tab";
+      wrap.appendChild(badge);
+    }
+    name.appendChild(wrap);
+    name.title = [row.repo_name, row.branch].filter(Boolean).join(" ") + (row.directory ? "\n" + row.directory : "");
+    tr.appendChild(name);
+
+    tr.appendChild(text("td", "num", String(row.window_number)));
+
+    var state = row.activity || "none";
+    var activity = document.createElement("td");
+    var mark = document.createElement("span");
+    mark.className = "state";
+    mark.appendChild(icon(state));
+    mark.appendChild(text("span", "", STATES[state].label));
+    activity.appendChild(mark);
+    if (state === "waiting" && row.waiting_since) {
+      var since = text("span", "since", "");
+      since.dataset.since = row.waiting_since;
+      activity.appendChild(document.createElement("br"));
+      activity.appendChild(since);
+    }
+    tr.appendChild(activity);
+
+    tr.appendChild(statusCell(row));
+
+    var mission = text("td", "clip", row.mission || "");
+    if (!row.mission) mission.className += " muted";
+    mission.title = row.mission || "";
+    tr.appendChild(mission);
+    return tr;
+  }
+
+  function tickDurations() {
+    document.querySelectorAll("[data-since]").forEach(function (node) {
+      var started = Date.parse(node.dataset.since);
+      node.textContent = isNaN(started) ? "" : "waiting " + duration((Date.now() - started) / 1000);
+    });
+  }
+
+  var lastPanel = null;
+  function renderPanel(html) {
+    var section = document.getElementById("panel-section");
+    section.hidden = !html;
+    if (html === lastPanel) return;
+    lastPanel = html;
+    // The panel is written by a Claude session, so it is data, not part of this page. It gets its own
+    // document with no scripts (the empty sandbox attribute), no way out of the frame, and a policy that
+    // allows no network. Setting srcdoc as a property means none of it is parsed as part of this page.
+    var guard = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:">'
+      + '<style>:root{color-scheme:light dark}body{font:13px/1.45 system-ui,sans-serif;margin:12px}</style>';
+    document.getElementById("panel").srcdoc = html ? guard + html : "";
+  }
+
+  function renderEvents(events) {
+    var list = document.getElementById("events");
+    document.getElementById("events-section").hidden = events.length === 0;
+    list.replaceChildren.apply(list, events.map(function (event) {
+      var item = document.createElement("li");
+      var when = new Date(event.time);
+      item.appendChild(text("time", "", isNaN(when) ? "" : when.toLocaleTimeString()));
+      item.appendChild(text("span", "", event.text));
+      return item;
+    }));
+  }
+
+  window.montty = {
+    update: function (data) {
+      renderTiles(data.counts);
+      var body = document.querySelector("#tabs tbody");
+      body.replaceChildren.apply(body, data.tabs.map(renderRow));
+      document.getElementById("empty").hidden = data.tabs.length > 0;
+      document.getElementById("tabs").hidden = data.tabs.length === 0;
+      renderPanel(data.panel_html || "");
+      renderEvents(data.events || []);
+      var generated = new Date(data.generated_at);
+      document.getElementById("updated").textContent = isNaN(generated) ? "" : "Updated " + generated.toLocaleTimeString();
+      tickDurations();
+    }
+  };
+
+  setInterval(tickDurations, 1000);
+}());
+</script>
+</body>
+</html>

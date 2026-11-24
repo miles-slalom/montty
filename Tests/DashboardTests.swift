@@ -286,6 +286,50 @@ import Testing
         #expect(outcome.save)
     }
 
+    // MARK: staying current
+
+    @Test func twoSnapshotsOfTheSameStateDifferOnlyInTheirTimestamp() {
+        let fixture = makeFixture()
+        let earlier = fixture.useCases.dashboardSnapshot(colorHex: { _ in nil }, gitInfoProvider: noGit, now: now)
+        let later = fixture.useCases.dashboardSnapshot(
+            colorHex: { _ in nil }, gitInfoProvider: noGit, now: now.addingTimeInterval(60)
+        )
+
+        #expect(earlier != later)
+        #expect(earlier.sameContent(as: later))
+    }
+
+    @Test func aChangeToATabIsNotTheSameContent() {
+        let fixture = makeFixture()
+        let before = snapshot(fixture)
+        fixture.alpha.statusText = "Now reviewing"
+
+        #expect(!before.sameContent(as: snapshot(fixture)))
+    }
+
+    @Test func aNewEventOrPanelIsNotTheSameContent() {
+        let fixture = makeFixture()
+        let before = snapshot(fixture)
+        fixture.useCases.dashboard.record("something happened")
+        let withEvent = snapshot(fixture)
+        fixture.useCases.dashboard.panelHTML = "<p>new</p>"
+
+        #expect(!before.sameContent(as: withEvent))
+        #expect(!withEvent.sameContent(as: snapshot(fixture)))
+    }
+
+    @Test func quittingWithTheDashboardOpenDoesNotRecordItAsClosed() {
+        let fixture = makeFixture()
+        _ = fixture.useCases.showDashboard()
+        _ = fixture.useCases.applicationShouldTerminate()
+
+        // AppKit closes every window as part of quitting, this one included.
+        let outcome = fixture.useCases.dashboardWindowDidClose(frame: WindowFrame(x: 0, y: 0, width: 1, height: 1))
+
+        #expect(fixture.useCases.dashboard.isOpen)
+        #expect(outcome == WindowOutcome())
+    }
+
     // MARK: restart
 
     private func saved(_ useCases: WindowUseCases) -> SessionSnapshot {

@@ -33,6 +33,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, Observab
     /// ANSI palette colors from the Ghostty config (14 colors, reordered).
     /// Indexed by TabColor.orderedCases position. Empty before config loads.
     var tabPalette: [NSColor] = []
+    /// The dashboard window, while it is open.
+    var dashboardController: DashboardWindowController?
 
     /// Every window lifecycle decision. This layer asks, then runs the AppKit
     /// work the answer names through `apply(_:)`.
@@ -201,12 +203,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, Observab
         controllers[window.id]?.syncTitle()
     }
 
-    func closeTab(id: UUID) {
+    /// `closedBy` names the orchestrator tab that asked, when one did, for the dashboard's feed.
+    func closeTab(id: UUID, closedBy orchestrator: String? = nil) {
         // The window that owns this tab, not whichever one holds focus: a tab
         // can be closed from a background window's sidebar, and that window is
         // the one that loses the tab and closes if it was its last.
         guard let owner = registry.locate(tabID: id),
               let tab = owner.tabStore.tabs.first(where: { $0.id == id }) else { return }
+        useCases.dashboard.record(
+            "Closed tab \(tab.displayName)" + (orchestrator.map { " (by \($0))" } ?? "")
+        )
         // Clean up all surfaces in this tab's split tree
         for surfaceID in tab.allSurfaceIDs {
             surfaceObservers.removeValue(forKey: surfaceID)
