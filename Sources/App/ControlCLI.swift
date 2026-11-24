@@ -108,8 +108,11 @@ enum ControlCLI {
     private static func runHook(event: String, hooksVersion: Int?, surface: String, socketPath: String) -> Never {
         let entrypoint = ProcessInfo.processInfo.environment["CLAUDE_CODE_ENTRYPOINT"]
         guard ClaudeHooks.reportsSession(entrypoint: entrypoint) else { exit(ExitCode.ok.rawValue) }
-        if event == "session-start", let reply = ClaudeHooks.sessionStartReply(installedVersion: hooksVersion) {
-            print(reply)
+        if event == "session-start" {
+            let context = sessionContext(surface: surface, socketPath: socketPath)
+            if let reply = ClaudeHooks.sessionStartReply(installedVersion: hooksVersion, context: context) {
+                print(reply)
+            }
         }
         let input = FileHandle.standardInput.readDataToEndOfFile()
         let payload = (try? JSONSerialization.jsonObject(with: input)) as? [String: Any]
@@ -126,6 +129,17 @@ enum ControlCLI {
     /// Adds or removes montty's hooks in Claude Code's user settings. Runs from
     /// any terminal, since it only edits a file. The previous file is kept
     /// next to it as a backup whenever it changes.
+    /// The tab this session started in, from montty. Best effort: a hook that
+    /// cannot reach montty just gives the session no context.
+    private static func sessionContext(surface: String, socketPath: String) -> SessionContext? {
+        let request = ControlRequest(surface: surface, command: .info)
+        guard let payload = try? request.encoded(),
+              case .success(let reply) = ControlTransport.roundTrip(payload, socketPath: socketPath, expectReply: true),
+              let info = (try? JSONSerialization.jsonObject(with: reply)) as? [String: Any],
+              info["ok"] as? Bool == true else { return nil }
+        return SessionContext(info: info)
+    }
+
     private static func runHookSettings(agent: HookAgent, install: Bool) -> Never {
         let url = claudeSettingsURL()
         let original = FileManager.default.contents(atPath: url.path)

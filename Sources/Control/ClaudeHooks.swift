@@ -97,14 +97,25 @@ enum ClaudeHooks {
         return settings.setting("hooks", to: hooks == .object([]) ? nil : hooks)
     }
 
-    /// What `montty hook session-start` prints for Claude: a message shown to
-    /// the user when the installed entries are older than this montty's, or nil.
-    static func sessionStartReply(installedVersion: Int?) -> String? {
+    /// What `montty hook session-start` prints for Claude, or nil when there is
+    /// nothing to say: a message shown to the user when the installed entries
+    /// are older than this montty's, and context the session is given about the
+    /// tab it started in.
+    static func sessionStartReply(installedVersion: Int?, context: SessionContext? = nil) -> String? {
+        var members: [JSONMember] = []
         let installed = installedVersion ?? 1
-        guard installed < version else { return nil }
-        let message = "montty: Claude Code hooks are out of date (version \(installed), "
-            + "this montty uses \(version)). Run `montty install-hooks claude` to update."
-        return JSONValue.object([JSONMember(key: "systemMessage", value: .string(message))]).formatted()
+        if installed < version {
+            let message = "montty: Claude Code hooks are out of date (version \(installed), "
+                + "this montty uses \(version)). Run `montty install-hooks claude` to update."
+            members.append(JSONMember(key: "systemMessage", value: .string(message)))
+        }
+        if let context {
+            members.append(JSONMember(key: "hookSpecificOutput", value: .object([
+                JSONMember(key: "hookEventName", value: .string("SessionStart")),
+                JSONMember(key: "additionalContext", value: .string(context.text))
+            ])))
+        }
+        return members.isEmpty ? nil : JSONValue.object(members).formatted()
     }
 
     /// Interactive Claude sessions report `cli`. Headless runs (`claude -p`, the
