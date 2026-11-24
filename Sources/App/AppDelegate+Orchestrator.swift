@@ -26,8 +26,24 @@ extension AppDelegate {
                 closeTab(id: tabID, closedBy: caller)
                 return .closed(tabID: tabID.uuidString)
             }
+        case .dashboard(let command):
+            return outcome(dashboardResult(command, callerMonttyID: callerMonttyID)) { outcome in
+                apply(outcome)
+                return .applied
+            }
         default:
             return nil
+        }
+    }
+
+    private func dashboardResult(
+        _ command: DashboardCommand, callerMonttyID: String
+    ) -> Result<WindowOutcome, ControlError> {
+        switch command {
+        case .open: return useCases.openDashboard(callerMonttyID: callerMonttyID)
+        case .clear: return useCases.clearDashboardPanel(callerMonttyID: callerMonttyID)
+        case .set(let html): return useCases.setDashboardPanel(callerMonttyID: callerMonttyID, html: html)
+        case .event(let text): return useCases.addDashboardEvent(callerMonttyID: callerMonttyID, text: text)
         }
     }
 

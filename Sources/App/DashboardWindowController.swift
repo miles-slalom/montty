@@ -138,6 +138,25 @@ final class DashboardWindowController: NSObject, NSWindowDelegate, WKNavigationD
     // MARK: - For the debug server
 
     #if DEBUG
+    /// The page rendered by the web view itself, which unlike a capture of the window does not depend on the
+    /// window being on screen and in front.
+    func snapshotPNG(completion: @escaping (Data?) -> Void) {
+        webView.takeSnapshot(with: nil) { image, _ in
+            let png = image
+                .flatMap { $0.tiffRepresentation }
+                .flatMap { NSBitmapImageRep(data: $0) }
+                .flatMap { $0.representation(using: .png, properties: [:]) }
+            completion(png)
+        }
+    }
+
+    /// Runs `script` in the page and reports what it returned, for checking what the page holds.
+    func evaluate(_ script: String, completion: @escaping (Any?) -> Void) {
+        webView.evaluateJavaScript(script) { result, error in
+            completion(error == nil ? result : "error: \(error?.localizedDescription ?? "")")
+        }
+    }
+
     /// Clicks row `index` in the page itself, so the click travels the page's own handler, the
     /// message bridge and the app, as a user's would.
     func clickRow(_ index: Int, completion: @escaping (Bool) -> Void) {

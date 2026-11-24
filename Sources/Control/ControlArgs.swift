@@ -9,6 +9,8 @@ enum ParsedInvocation: Equatable {
     case showColor(ControlScope)
     /// `montty tab mission` or `montty tab status` with no value: print it.
     case showTabText(TabTextField)
+    /// `montty dashboard set`: replace the panel with HTML the CLI reads from this source.
+    case setDashboardPanel(PanelSource)
     /// `montty tab new`, with whether to print the reply as JSON.
     case openTab(NewTab, json: Bool)
     /// `montty tab list`: every tab in every window, as a table or as JSON.
@@ -74,6 +76,8 @@ enum ControlArgs {
           montty tab     list  [--json]
           montty tab     read  <tab> [--surface <id>] [--lines <n>]
           montty tab     close <tab> [--force]
+          montty dashboard open | clear | event <text>
+          montty dashboard set --file <path>    montty dashboard set -
           montty surface status <working|waiting|idle|clear>
           montty surface resume-command <cmd>
                                            montty surface resume-command --reset
@@ -102,6 +106,11 @@ enum ControlArgs {
         the last --lines lines of the focused pane, or of the pane --surface names:
         \(ScreenText.defaultLines) by default, at most \(ScreenText.maxLines). `tab close` refuses a tab whose
         session is working unless --force is given, and never closes the tab that ran it.
+
+        `dashboard` drives the window that shows every tab at once, and works only from an
+        orchestrator tab. `set` replaces the panel under the table with HTML read from a file
+        or standard input, at most \(DashboardState.maxPanelBytes / 1024) KB; it is shown with no
+        scripts and no network. `event` adds a line to the recent-events feed.
 
         <spec> is 1 to 3 comma-separated stops. A stop is a palette name
         (green, brightMagenta, neutralBright) or a six-digit hex value with
@@ -208,6 +217,8 @@ enum ControlArgs {
             return parseTabVerb(arguments[1], Array(arguments.dropFirst(2)))
         case "tint-strength":
             return parseTintStrength(arguments: arguments)
+        case "dashboard":
+            return parseDashboard(Array(arguments.dropFirst()))
         default:
             return nil
         }
@@ -281,6 +292,38 @@ enum ControlArgs {
 
     /// `tab new` takes its options as flags in any order. A flag's value is the
     /// argument after it, whatever it looks like, since a prompt is free text.
+    private static func parseDashboard(_ rest: [String]) -> Result<ParsedInvocation, UsageError> {
+        guard let verb = rest.first else { return .failure(.missingValue("dashboard")) }
+        let operands = Array(rest.dropFirst())
+        switch verb {
+        case "open", "clear":
+            if let extra = operands.first { return .failure(.unexpectedArgument(extra)) }
+            return .success(.control(.dashboard(verb == "open" ? .open : .clear)))
+        case "event":
+            guard let text = operands.first else { return .failure(.missingValue("event")) }
+            if operands.count > 1 { return .failure(.unexpectedArgument(operands[1])) }
+            return .success(.control(.dashboard(.event(text))))
+        case "set":
+            return parseDashboardSet(operands)
+        default:
+            return .failure(.unknownProperty(verb))
+        }
+    }
+
+    /// `set --file <path>` or `set -`, never both and never the HTML itself on the command line, where
+    /// it would be at the mercy of the shell's quoting.
+    private static func parseDashboardSet(_ operands: [String]) -> Result<ParsedInvocation, UsageError> {
+        guard let first = operands.first else { return .failure(.missingValue("--file or -")) }
+        if first == "-" {
+            if operands.count > 1 { return .failure(.unexpectedArgument(operands[1])) }
+            return .success(.setDashboardPanel(.standardInput))
+        }
+        guard first == "--file" else { return .failure(.unexpectedArgument(first)) }
+        guard operands.count >= 2 else { return .failure(.missingValue("--file")) }
+        if operands.count > 2 { return .failure(.unexpectedArgument(operands[2])) }
+        return .success(.setDashboardPanel(.file(operands[1])))
+    }
+
     private static let newTabFlags: Set<String> = [
         "--dir", "--name", "--claude", "--focus", "--mission", "--session-name", "--no-session-name", "--json"
     ]

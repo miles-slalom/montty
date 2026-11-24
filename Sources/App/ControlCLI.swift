@@ -33,6 +33,8 @@ enum ControlCLI {
             runShowTabText(field, surface: surface, socketPath: socketPath)
         case .listTabs(let json):
             runListTabs(json: json, surface: surface, socketPath: socketPath)
+        case .setDashboardPanel(let source):
+            runSetDashboardPanel(source, surface: surface, socketPath: socketPath)
         case .openTab(let spec, let json):
             runOpenTab(spec, json: json, surface: surface, socketPath: socketPath)
         case .hook(let event, let hooksVersion):
@@ -56,7 +58,7 @@ enum ControlCLI {
             runHookSettings(agent: agent, install: true)
         case .uninstallHooks(let agent):
             runHookSettings(agent: agent, install: false)
-        case .control, .showColor, .showTabText, .listTabs, .openTab, .hook:
+        case .control, .showColor, .showTabText, .listTabs, .openTab, .setDashboardPanel, .hook:
             return
         }
     }
@@ -289,6 +291,29 @@ enum ControlCLI {
             break
         }
         exit(ExitCode.ok.rawValue)
+    }
+
+    /// `dashboard set`: reads the HTML here, where the file and standard input are, and sends it whole.
+    private static func runSetDashboardPanel(_ source: PanelSource, surface: String, socketPath: String) -> Never {
+        let data: Data
+        switch source {
+        case .standardInput:
+            data = FileHandle.standardInput.readDataToEndOfFile()
+        case .file(let path):
+            guard let contents = FileManager.default.contents(atPath: path) else {
+                fail("cannot read \(path)", .usage)
+            }
+            data = contents
+        }
+        switch PanelSource.validate(data) {
+        case .failure(.tooLarge(let bytes)):
+            fail("panel is \(bytes) bytes; the limit is \(DashboardState.maxPanelBytes)", .usage)
+        case .failure(.notText):
+            fail("panel is not UTF-8 text", .usage)
+        case .success(let html):
+            _ = sendRequest(.dashboard(.set(html: html)), surface: surface, socketPath: socketPath)
+            exit(ExitCode.ok.rawValue)
+        }
     }
 
     /// `tab new`: the id of the tab that opened, so the caller can address it.

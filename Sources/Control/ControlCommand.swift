@@ -47,6 +47,8 @@ enum ControlCommand: Equatable {
     case readTab(TabReadRequest)
     /// Close another tab. Orchestrator tabs only.
     case closeTab(TabCloseRequest)
+    /// Open the dashboard, or change its panel or event feed. Orchestrator tabs only.
+    case dashboard(DashboardCommand)
     case info
 }
 

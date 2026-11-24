@@ -46,21 +46,33 @@ extension DebugServer {
         }
     }
 
+    /// The page as the web view renders it.
     static func handleDashboardScreenshot(connection: NWConnection) {
         DispatchQueue.main.async {
-            guard let window = AppDelegate.shared()?.dashboardController?.window else {
+            guard let controller = AppDelegate.shared()?.dashboardController else {
                 sendJSON(["error": "Dashboard is not open"], status: 404, connection: connection)
                 return
             }
-            window.orderFront(nil)
-            guard let image = CGWindowListCreateImage(
-                .null, .optionIncludingWindow, CGWindowID(window.windowNumber),
-                [.boundsIgnoreFraming, .bestResolution]
-            ), let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
-                sendJSON(["error": "Window capture failed"], status: 500, connection: connection)
+            controller.snapshotPNG { png in
+                guard let png else {
+                    sendJSON(["error": "Snapshot failed"], status: 500, connection: connection)
+                    return
+                }
+                sendRaw(data: png, contentType: "image/png", connection: connection)
+            }
+        }
+    }
+
+    /// Runs the request body as JavaScript in the dashboard page and returns the result.
+    static func handleDashboardEval(body: String, connection: NWConnection) {
+        DispatchQueue.main.async {
+            guard let controller = AppDelegate.shared()?.dashboardController else {
+                sendJSON(["error": "Dashboard is not open"], status: 404, connection: connection)
                 return
             }
-            sendRaw(data: png, contentType: "image/png", connection: connection)
+            controller.evaluate(body) { result in
+                sendJSON(["result": result ?? NSNull()], connection: connection)
+            }
         }
     }
 }

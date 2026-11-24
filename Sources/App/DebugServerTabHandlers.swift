@@ -23,6 +23,8 @@ extension DebugServer {
             handleDashboardClick(query: request.query, connection: connection)
         case ("GET", "/dashboard-screenshot"):
             handleDashboardScreenshot(connection: connection)
+        case ("POST", "/dashboard-eval"):
+            handleDashboardEval(body: request.body, connection: connection)
         default:
             return false
         }

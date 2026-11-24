@@ -67,6 +67,10 @@ struct ControlRequest: Equatable {
         /// A list, read or close request with no tab named, or a line count
         /// outside `1...ScreenText.maxLines`.
         case invalidTabRequest
+        /// A dashboard command with no known action, or without the text it needs.
+        case invalidDashboard
+        /// A panel past `DashboardState.maxPanelBytes`.
+        case panelTooLarge
         /// No `cmd` field: a hook event from the shell wrapper, which the
         /// legacy ClaudeHookMessage path still owns.
         case legacyHook
@@ -92,6 +96,8 @@ struct ControlRequest: Equatable {
             return ControlRequest(surface: surface, command: .info)
         case "new-tab":
             return ControlRequest(surface: surface, command: .newTab(try newTabCommand(root)))
+        case "dashboard":
+            return ControlRequest(surface: surface, command: .dashboard(try dashboardCommand(root)))
         case "list-tabs", "read-tab", "close-tab":
             return ControlRequest(surface: surface, command: try orchestratorCommand(cmd, root))
         case "set":
@@ -101,6 +107,23 @@ struct ControlRequest: Equatable {
             )
         default:
             throw DecodeFailure.malformed
+        }
+    }
+
+    private static func dashboardCommand(_ root: [String: Any]) throws -> DashboardCommand {
+        let value = root["value"] as? String
+        switch root["action"] as? String {
+        case "open": return .open
+        case "clear": return .clear
+        case "event":
+            guard let value else { throw DecodeFailure.invalidDashboard }
+            return .event(value)
+        case "set":
+            guard let value else { throw DecodeFailure.invalidDashboard }
+            guard value.utf8.count <= DashboardState.maxPanelBytes else { throw DecodeFailure.panelTooLarge }
+            return .set(html: value)
+        default:
+            throw DecodeFailure.invalidDashboard
         }
     }
 
@@ -265,8 +288,19 @@ struct ControlRequest: Equatable {
             return fields.compactMapValues { $0 }
         case .closeTab(let request):
             return ["cmd": "close-tab", "tab": request.tab, "force": request.force]
+        case .dashboard(let command):
+            return Self.dashboardFields(command)
         default:
             return ["cmd": "list-tabs"]
+        }
+    }
+
+    private static func dashboardFields(_ command: DashboardCommand) -> [String: Any] {
+        switch command {
+        case .open: return ["cmd": "dashboard", "action": "open"]
+        case .clear: return ["cmd": "dashboard", "action": "clear"]
+        case .set(let html): return ["cmd": "dashboard", "action": "set", "value": html]
+        case .event(let text): return ["cmd": "dashboard", "action": "event", "value": text]
         }
     }
 
@@ -314,7 +348,7 @@ struct ControlRequest: Equatable {
             root["cmd"] = "set"
             root["prop"] = "statusText"
             root["value"] = text ?? NSNull()
-        case .newTab, .listTabs, .readTab, .closeTab:
+        case .newTab, .listTabs, .readTab, .closeTab, .dashboard:
             root.merge(tabCommandFields(command)) { _, new in new }
         }
         return try JSONSerialization.data(withJSONObject: root, options: [.sortedKeys])

@@ -179,6 +179,10 @@ enum HookServer {
         case .invalidNewTab:
             return "new tab needs an absolute directory and a prompt of at most "
                 + "\(NewTab.maxPromptCharacters) characters with no NUL bytes"
+        case .invalidDashboard:
+            return "dashboard takes open, clear, set <html> or event <text>"
+        case .panelTooLarge:
+            return ControlError.panelTooLarge.rawValue
         case .invalidTabRequest:
             return "name a tab, and keep any line count between 1 and \(ScreenText.maxLines)"
         case .malformed, .legacyHook:
