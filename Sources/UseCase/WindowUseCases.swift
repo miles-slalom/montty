@@ -8,6 +8,8 @@ import Foundation
 /// performs no I/O and touches no AppKit.
 final class WindowUseCases {
     let registry: WindowRegistry
+    /// The dashboard's own state, which belongs to no window or tab.
+    let dashboard = DashboardState()
 
     /// Latched once a quit is underway. `applicationShouldTerminate` saves the
     /// complete pre-close state, and AppKit then closes each window in turn --
@@ -190,6 +192,7 @@ final class WindowUseCases {
         }
         window.tabStore.append(tab: tab)
         if spec.focus { window.tabStore.activeTabID = tab.id }
+        dashboard.record("Opened tab \(spec.name ?? "untitled")")
 
         var outcome = WindowOutcome()
         outcome.createSurfaces = [
@@ -318,12 +321,17 @@ final class WindowUseCases {
                 compactTabs: snapshot.compactTabs,
                 repoColorOverrides: snapshot.repoColorOverrides
             )
+            if let saved = snapshot.dashboard {
+                dashboard.restore(saved)
+                outcome.openDashboard = saved.isOpen
+            }
         }
 
         let restorable = (snapshot?.windows ?? []).filter { !$0.tabs.isEmpty }
         guard !restorable.isEmpty else {
             var fresh = newWindow(standingInFor: snapshot?.lastClosedWindow)
             fresh.applySettings = outcome.applySettings
+            fresh.openDashboard = outcome.openDashboard
             return fresh
         }
 
@@ -400,6 +408,7 @@ final class WindowUseCases {
         )
         snapshot.compactTabs = compactTabs
         snapshot.lastClosedWindow = lastClosedWindow
+        snapshot.dashboard = dashboard.session
         return snapshot
     }
 }

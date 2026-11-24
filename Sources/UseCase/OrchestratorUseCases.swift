@@ -46,7 +46,7 @@ extension WindowUseCases {
     ) -> Result<[TabListEntry], ControlError> {
         requireOrchestrator(callerMonttyID: callerMonttyID).map { _ in
             registry.windows.flatMap { window in
-                window.tabStore.tabs.map { listEntry(for: $0, in: window, gitInfoProvider: gitInfoProvider) }
+                window.tabStore.tabs.map { TabListEntry.make(tab: $0, in: window, gitInfoProvider: gitInfoProvider) }
             }
         }
     }
@@ -99,9 +99,20 @@ extension WindowUseCases {
         default: return .failure(.ambiguousTab)
         }
     }
+}
 
-    private func listEntry(
-        for tab: Tab, in window: WindowModel, gitInfoProvider: (String) -> GitInfo?
+private extension Tab {
+    /// A session in any pane is working, so the tab is not safe to close.
+    var hasWorkingPane: Bool {
+        allSurfaceIDs.contains { surfaceToMonttyID[$0].flatMap { activityStates[$0] } == .working }
+    }
+}
+
+// MARK: - A tab as the list and the dashboard report it
+
+extension TabListEntry {
+    static func make(
+        tab: Tab, in window: WindowModel, gitInfoProvider: (String) -> GitInfo?
     ) -> TabListEntry {
         let panes = tab.allSurfaceIDs.compactMap { tab.surfaceToMonttyID[$0] }
         // Of the panes waiting, the one that has waited longest says why.
@@ -124,12 +135,5 @@ extension WindowUseCases {
             },
             surfaces: panes
         )
-    }
-}
-
-private extension Tab {
-    /// A session in any pane is working, so the tab is not safe to close.
-    var hasWorkingPane: Bool {
-        allSurfaceIDs.contains { surfaceToMonttyID[$0].flatMap { activityStates[$0] } == .working }
     }
 }

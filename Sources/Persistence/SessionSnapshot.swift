@@ -17,6 +17,9 @@ struct SessionSnapshot: Codable {
     /// Read only when `windows` is empty, which is what a session that ended by
     /// closing every window looks like.
     var lastClosedWindow: ClosedWindow?
+    /// The dashboard's window and panel. Nil in a session written before it
+    /// existed.
+    var dashboard: DashboardSession?
 
     init(
         surfaceTintEnabled: Bool = true,
@@ -58,6 +61,8 @@ struct SessionSnapshot: Codable {
             [String: PaneTint].self, forKey: .repoColorOverrides) ?? [:]
         lastClosedWindow = try container.decodeIfPresent(
             ClosedWindow.self, forKey: .lastClosedWindow)
+        dashboard = try container.decodeIfPresent(
+            DashboardSession.self, forKey: .dashboard)
 
         if let windows = try container.decodeIfPresent(
             [WindowSnapshot].self, forKey: .windows

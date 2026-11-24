@@ -18,6 +18,8 @@ struct WindowOutcome: Equatable {
     var applySettings: SettingsUpdate?
     var save = false
     var quit = false
+    /// The dashboard window should be open and in front.
+    var openDashboard = false
 }
 
 struct WindowPlan: Equatable {

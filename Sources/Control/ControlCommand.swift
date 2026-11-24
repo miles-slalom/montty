@@ -60,6 +60,7 @@ enum ControlError: String, Codable, Equatable, Error {
     case ambiguousTab = "ambiguous tab name; use the tab id from `montty tab list`"
     case cannotCloseOwnTab = "an orchestrator cannot close its own tab"
     case tabIsWorking = "tab is working; pass --force to close it anyway"
+    case panelTooLarge = "dashboard panel is larger than 256 KB"
 }
 
 /// Tints are reported as explicit arrays rather than the compact
