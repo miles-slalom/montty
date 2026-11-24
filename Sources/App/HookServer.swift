@@ -215,6 +215,7 @@ enum HookServer {
             case .tabs(let entries): response = .tabs(entries)
             case .screen(let read): response = .screen(read)
             case .closed(let tabID): response = .closed(tabID: tabID)
+            case .opened(let tabID, let surfaceID): response = .opened(tabID: tabID, surfaceID: surfaceID)
             case .rejected(let error): response = .failure(error.rawValue)
             }
         }

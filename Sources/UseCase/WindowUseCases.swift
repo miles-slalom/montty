@@ -182,6 +182,7 @@ final class WindowUseCases {
         let window = origin.window
 
         let tab = Tab(name: spec.name ?? "", position: window.tabStore.tabs.count)
+        tab.mission = spec.mission ?? ""
         // `Tab.init` seeds one leaf with a placeholder surface id. Take that
         // leaf's id: `surfacesCreated` remaps it to the id Ghostty mints.
         guard let leaf = SplitTree.allLeaves(node: tab.splitRoot).first else {
@@ -199,7 +200,9 @@ final class WindowUseCases {
                 monttyID: UUID().uuidString,
                 workingDirectory: spec.directory ?? origin.tab.surfaceDirectories[origin.surfaceID],
                 resumeCommand: nil,
-                launch: spec.claudePrompt.map { ClaudeLaunch.launch(prompt: $0) }
+                launch: spec.claudePrompt.map {
+                    ClaudeLaunch.launch(prompt: $0, sessionName: spec.effectiveSessionName)
+                }
             )
         ]
         return outcome

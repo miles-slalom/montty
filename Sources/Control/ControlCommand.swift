@@ -114,5 +114,7 @@ enum ControlResult: Equatable {
     case tabs([TabListEntry])
     case screen(ScreenRead)
     case closed(tabID: String)
+    /// The tab `new-tab` opened and the pane in it, as the CLI sees that pane.
+    case opened(tabID: String, surfaceID: String)
     case rejected(ControlError)
 }

@@ -33,6 +33,8 @@ enum ControlCLI {
             runShowTabText(field, surface: surface, socketPath: socketPath)
         case .listTabs(let json):
             runListTabs(json: json, surface: surface, socketPath: socketPath)
+        case .openTab(let spec, let json):
+            runOpenTab(spec, json: json, surface: surface, socketPath: socketPath)
         case .hook(let event, let hooksVersion):
             runHook(event: event, hooksVersion: hooksVersion, surface: surface, socketPath: socketPath)
         case .control(let command):
@@ -54,7 +56,7 @@ enum ControlCLI {
             runHookSettings(agent: agent, install: true)
         case .uninstallHooks(let agent):
             runHookSettings(agent: agent, install: false)
-        case .control, .showColor, .showTabText, .listTabs, .hook:
+        case .control, .showColor, .showTabText, .listTabs, .openTab, .hook:
             return
         }
     }
@@ -271,6 +273,18 @@ enum ControlCLI {
             print("closed \(reply.parsed["tab_id"] as? String ?? "")")
         default:
             break
+        }
+        exit(ExitCode.ok.rawValue)
+    }
+
+    /// `tab new`: the id of the tab that opened, so the caller can address it.
+    private static func runOpenTab(_ spec: NewTab, json: Bool, surface: String, socketPath: String) -> Never {
+        let reply = sendRequest(.newTab(spec), surface: surface, socketPath: socketPath)
+        if json {
+            FileHandle.standardOutput.write(reply.data)
+            FileHandle.standardOutput.write(Data("\n".utf8))
+        } else {
+            print(reply.parsed["tab_id"] as? String ?? "")
         }
         exit(ExitCode.ok.rawValue)
     }

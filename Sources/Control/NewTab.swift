@@ -15,6 +15,31 @@ struct NewTab: Equatable {
     /// this text as its first message, and the empty string runs it unseeded.
     var claudePrompt: String?
     var focus = false
+    /// One line on what the tab is for, set before its session starts.
+    var mission: String?
+    /// What the Claude session is called, when not the tab's name.
+    var sessionName: String?
+    /// Leave the session unnamed even though the tab has a name.
+    var unnamedSession = false
+
+    /// What `claude -n` is given: the explicit session name, else the tab's own,
+    /// so another session can address this one by the name the sidebar shows.
+    /// nil when opted out, when there is no name, or when the name could not be
+    /// a one-line label.
+    var effectiveSessionName: String? {
+        guard !unnamedSession else { return nil }
+        let candidate = sessionName ?? name
+        guard let candidate, Self.isValidSessionName(candidate) else { return nil }
+        return candidate
+    }
+
+    /// A session name is shown as a label and passed in the environment, so it
+    /// must be non-empty, no longer than a tab name, and free of control
+    /// characters, NUL included.
+    static func isValidSessionName(_ text: String) -> Bool {
+        !text.isEmpty && text.count <= ControlWire.maxNameCharacters
+            && !text.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7F }
+    }
 
     /// Room for a long brief with pasted context. The prompt travels in an
     /// environment variable, which the system bounds well above this, so the

@@ -473,8 +473,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, Observab
             guard let monttyID = tab.surfaceToMonttyID[surfaceID] else {
                 return .rejected(.unknownSurface)
             }
-            apply(useCases.openTab(spec, fromMonttyID: monttyID))
-            return .applied
+            let outcome = useCases.openTab(spec, fromMonttyID: monttyID)
+            apply(outcome)
+            guard let plan = outcome.createSurfaces.first else { return .rejected(.unknownSurface) }
+            return .opened(tabID: plan.tabID.uuidString, surfaceID: plan.monttyID)
         }
         // Listing, reading and closing other tabs belongs to orchestrator tabs.
         if let monttyID = tab.surfaceToMonttyID[surfaceID],

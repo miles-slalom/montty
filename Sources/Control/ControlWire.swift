@@ -150,6 +150,16 @@ struct ControlRequest: Equatable {
             spec.claudePrompt = prompt
         }
         spec.focus = root["focus"] as? Bool ?? false
+        if let mission = root["mission"] as? String {
+            let line = TabText.normalized(mission)
+            guard TabText.isWithinLimit(line) else { throw DecodeFailure.textTooLong }
+            spec.mission = line.isEmpty ? nil : line
+        }
+        if let session = root["session"] as? String {
+            guard NewTab.isValidSessionName(session) else { throw DecodeFailure.invalidNewTab }
+            spec.sessionName = session
+        }
+        spec.unnamedSession = root["noSession"] as? Bool ?? false
         return spec
     }
 
@@ -244,7 +254,8 @@ struct ControlRequest: Equatable {
         case .newTab(let spec):
             let fields: [String: Any?] = [
                 "cmd": "new-tab", "dir": spec.directory, "name": spec.name,
-                "claude": spec.claudePrompt, "focus": spec.focus
+                "claude": spec.claudePrompt, "focus": spec.focus, "mission": spec.mission,
+                "session": spec.sessionName, "noSession": spec.unnamedSession ? true : nil
             ]
             return fields.compactMapValues { $0 }
         case .readTab(let request):
@@ -318,6 +329,7 @@ enum ControlResponse {
     case tabs([TabListEntry])
     case screen(ScreenRead)
     case closed(tabID: String)
+    case opened(tabID: String, surfaceID: String)
 
     func encoded() throws -> Data {
         switch self {
@@ -336,6 +348,11 @@ enum ControlResponse {
         case .screen(let read):
             return try JSONSerialization.data(
                 withJSONObject: ["ok": true, "tab_id": read.tabID, "surface_id": read.surfaceID, "text": read.text],
+                options: [.sortedKeys]
+            )
+        case .opened(let tabID, let surfaceID):
+            return try JSONSerialization.data(
+                withJSONObject: ["ok": true, "tab_id": tabID, "surface_id": surfaceID],
                 options: [.sortedKeys]
             )
         case .closed(let tabID):

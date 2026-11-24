@@ -7,7 +7,7 @@ import Testing
 
 @Suite struct NewTabControlTests {
     private func newTab(_ args: [String]) -> NewTab? {
-        guard case .success(.control(.newTab(let spec))) = ControlArgs.parse(["tab", "new"] + args)
+        guard case .success(.openTab(let spec, _)) = ControlArgs.parse(["tab", "new"] + args)
         else { return nil }
         return spec
     }

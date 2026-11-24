@@ -9,6 +9,8 @@ enum ParsedInvocation: Equatable {
     case showColor(ControlScope)
     /// `montty tab mission` or `montty tab status` with no value: print it.
     case showTabText(TabTextField)
+    /// `montty tab new`, with whether to print the reply as JSON.
+    case openTab(NewTab, json: Bool)
     /// `montty tab list`: every tab in every window, as a table or as JSON.
     case listTabs(json: Bool)
     /// A Claude Code hook event name, forwarded on the legacy wire format,
@@ -67,7 +69,8 @@ enum ControlArgs {
           montty tab     mission <text>    montty tab     mission --reset
           montty tab     status  <text>    montty tab     status  --reset
           montty tab     new   [--dir <path>] [--name <text>] [--focus]
-                               [--claude <prompt>]
+                               [--claude <prompt>] [--mission <text>] [--json]
+                               [--session-name <text>] [--no-session-name]
           montty tab     list  [--json]
           montty tab     read  <tab> [--surface <id>] [--lines <n>]
           montty tab     close <tab> [--force]
@@ -83,7 +86,10 @@ enum ControlArgs {
 
         `tab new` opens a tab beside the one that ran it and leaves you where you
         are unless --focus is given. --claude runs claude in it, seeded with
-        <prompt> (an empty prompt runs it unseeded).
+        <prompt> (an empty prompt runs it unseeded), and names that session after
+        the tab unless --session-name picks another or --no-session-name opts out.
+        --mission sets the tab's mission. It prints the new tab's id, or with --json
+        the id of the tab and of its pane.
 
         `tab mission` is one line on what a tab is for, and `tab status` one line on
         what it is doing now or waiting for, at most \(TabText.maxCharacters) characters each. With no
@@ -275,31 +281,52 @@ enum ControlArgs {
 
     /// `tab new` takes its options as flags in any order. A flag's value is the
     /// argument after it, whatever it looks like, since a prompt is free text.
+    private static let newTabFlags: Set<String> = [
+        "--dir", "--name", "--claude", "--focus", "--mission", "--session-name", "--no-session-name", "--json"
+    ]
+
     private static func parseNewTab(_ flags: [String]) -> Result<ParsedInvocation, UsageError> {
         var spec = NewTab()
+        var json = false
         var seen = Set<String>()
         var index = 0
         while index < flags.count {
             let flag = flags[index]
             index += 1
-            guard ["--dir", "--name", "--claude", "--focus"].contains(flag) else {
+            guard newTabFlags.contains(flag) else {
                 return .failure(flag.hasPrefix("-") ? .unknownFlag(flag) : .unexpectedArgument(flag))
             }
-            guard seen.insert(flag).inserted else { return .failure(.unexpectedArgument(flag)) }
-            if flag == "--focus" {
-                spec.focus = true
-                continue
+            guard seen.insert(flag).inserted, !namesAndUnnamesSession(seen) else {
+                return .failure(.unexpectedArgument(flag))
             }
-            guard index < flags.count else { return .failure(.missingValue(flag)) }
-            let value = flags[index]
-            index += 1
             switch flag {
-            case "--dir": spec.directory = value
-            case "--name": spec.name = value
-            default: spec.claudePrompt = value
+            case "--focus": spec.focus = true
+            case "--json": json = true
+            case "--no-session-name": spec.unnamedSession = true
+            default:
+                guard index < flags.count else { return .failure(.missingValue(flag)) }
+                setNewTabValue(flag, flags[index], in: &spec)
+                index += 1
             }
         }
-        return .success(.control(.newTab(spec)))
+        return .success(.openTab(spec, json: json))
+    }
+
+    /// A session is either named or deliberately not, never both.
+    private static func namesAndUnnamesSession(_ seen: Set<String>) -> Bool {
+        seen.contains("--session-name") && seen.contains("--no-session-name")
+    }
+
+    /// A flag's value is the argument after it, whatever it looks like, since a
+    /// prompt is free text.
+    private static func setNewTabValue(_ flag: String, _ value: String, in spec: inout NewTab) {
+        switch flag {
+        case "--dir": spec.directory = value
+        case "--name": spec.name = value
+        case "--mission": spec.mission = value
+        case "--session-name": spec.sessionName = value
+        default: spec.claudePrompt = value
+        }
     }
 
     private static func parseListTabs(_ flags: [String]) -> Result<ParsedInvocation, UsageError> {
