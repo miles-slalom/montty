@@ -64,6 +64,9 @@ struct ControlRequest: Equatable {
         /// A mission or status text past `TabText.maxCharacters`. Rejected
         /// rather than truncated, for the same reason as `nameTooLong`.
         case textTooLong
+        /// A list, read or close request with no tab named, or a line count
+        /// outside `1...ScreenText.maxLines`.
+        case invalidTabRequest
         /// No `cmd` field: a hook event from the shell wrapper, which the
         /// legacy ClaudeHookMessage path still owns.
         case legacyHook
@@ -89,6 +92,8 @@ struct ControlRequest: Equatable {
             return ControlRequest(surface: surface, command: .info)
         case "new-tab":
             return ControlRequest(surface: surface, command: .newTab(try newTabCommand(root)))
+        case "list-tabs", "read-tab", "close-tab":
+            return ControlRequest(surface: surface, command: try orchestratorCommand(cmd, root))
         case "set":
             return ControlRequest(
                 surface: surface,
@@ -97,6 +102,37 @@ struct ControlRequest: Equatable {
         default:
             throw DecodeFailure.malformed
         }
+    }
+
+    private static func orchestratorCommand(_ cmd: String, _ root: [String: Any]) throws -> ControlCommand {
+        switch cmd {
+        case "read-tab": return .readTab(try readTabRequest(root))
+        case "close-tab": return .closeTab(try closeTabRequest(root))
+        default: return .listTabs
+        }
+    }
+
+    /// The tab a request names. Its pane goes under `pane`, because `surface`
+    /// is the envelope's own key for the pane that is asking.
+    private static func readTabRequest(_ root: [String: Any]) throws -> TabReadRequest {
+        var request = TabReadRequest(tab: try tabReference(root))
+        request.surface = root["pane"] as? String
+        if let lines = root["lines"] {
+            guard let count = lines as? Int, (1...ScreenText.maxLines).contains(count) else {
+                throw DecodeFailure.invalidTabRequest
+            }
+            request.lines = count
+        }
+        return request
+    }
+
+    private static func closeTabRequest(_ root: [String: Any]) throws -> TabCloseRequest {
+        TabCloseRequest(tab: try tabReference(root), force: root["force"] as? Bool ?? false)
+    }
+
+    private static func tabReference(_ root: [String: Any]) throws -> String {
+        guard let tab = root["tab"] as? String, !tab.isEmpty else { throw DecodeFailure.invalidTabRequest }
+        return tab
     }
 
     private static func newTabCommand(_ root: [String: Any]) throws -> NewTab {
@@ -202,6 +238,27 @@ struct ControlRequest: Equatable {
         return .setTintStrength(strength)
     }
 
+    /// The wire fields of the commands that open, list, read or close tabs.
+    private func tabCommandFields(_ command: ControlCommand) -> [String: Any] {
+        switch command {
+        case .newTab(let spec):
+            let fields: [String: Any?] = [
+                "cmd": "new-tab", "dir": spec.directory, "name": spec.name,
+                "claude": spec.claudePrompt, "focus": spec.focus
+            ]
+            return fields.compactMapValues { $0 }
+        case .readTab(let request):
+            let fields: [String: Any?] = [
+                "cmd": "read-tab", "tab": request.tab, "pane": request.surface, "lines": request.lines
+            ]
+            return fields.compactMapValues { $0 }
+        case .closeTab(let request):
+            return ["cmd": "close-tab", "tab": request.tab, "force": request.force]
+        default:
+            return ["cmd": "list-tabs"]
+        }
+    }
+
     // swiftlint:disable:next cyclomatic_complexity
     func encoded() throws -> Data {
         var root: [String: Any] = ["v": ControlWire.version, "surface": surface]
@@ -246,12 +303,8 @@ struct ControlRequest: Equatable {
             root["cmd"] = "set"
             root["prop"] = "statusText"
             root["value"] = text ?? NSNull()
-        case .newTab(let spec):
-            root["cmd"] = "new-tab"
-            root["dir"] = spec.directory
-            root["name"] = spec.name
-            root["claude"] = spec.claudePrompt
-            root["focus"] = spec.focus
+        case .newTab, .listTabs, .readTab, .closeTab:
+            root.merge(tabCommandFields(command)) { _, new in new }
         }
         return try JSONSerialization.data(withJSONObject: root, options: [.sortedKeys])
     }
@@ -262,6 +315,9 @@ enum ControlResponse {
     case ok
     case failure(String)
     case info(ControlInfo)
+    case tabs([TabListEntry])
+    case screen(ScreenRead)
+    case closed(tabID: String)
 
     func encoded() throws -> Data {
         switch self {
@@ -274,16 +330,33 @@ enum ControlResponse {
                 withJSONObject: ["ok": false, "error": message], options: [.sortedKeys]
             )
         case .info(let info):
-            let encoder = JSONEncoder()
-            encoder.keyEncodingStrategy = .convertToSnakeCase
-            encoder.outputFormatting = [.sortedKeys]
-            let data = try encoder.encode(info)
-            guard var root = try JSONSerialization.jsonObject(with: data)
-                as? [String: Any] else {
-                return try ControlResponse.failure("info encoding failed").encoded()
-            }
-            root["ok"] = true
-            return try JSONSerialization.data(withJSONObject: root, options: [.sortedKeys])
+            return try Self.encodedObject(info)
+        case .tabs(let entries):
+            return try Self.encodedObject(["tabs": entries])
+        case .screen(let read):
+            return try JSONSerialization.data(
+                withJSONObject: ["ok": true, "tab_id": read.tabID, "surface_id": read.surfaceID, "text": read.text],
+                options: [.sortedKeys]
+            )
+        case .closed(let tabID):
+            return try JSONSerialization.data(
+                withJSONObject: ["ok": true, "tab_id": tabID], options: [.sortedKeys]
+            )
         }
+    }
+
+    /// A payload as a JSON object with snake_case keys, dates as ISO 8601 text,
+    /// and `"ok": true` added.
+    private static func encodedObject<Payload: Encodable>(_ payload: Payload) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(payload)
+        guard var root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return try ControlResponse.failure("reply encoding failed").encoded()
+        }
+        root["ok"] = true
+        return try JSONSerialization.data(withJSONObject: root, options: [.sortedKeys])
     }
 }

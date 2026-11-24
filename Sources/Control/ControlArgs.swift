@@ -9,6 +9,8 @@ enum ParsedInvocation: Equatable {
     case showColor(ControlScope)
     /// `montty tab mission` or `montty tab status` with no value: print it.
     case showTabText(TabTextField)
+    /// `montty tab list`: every tab in every window, as a table or as JSON.
+    case listTabs(json: Bool)
     /// A Claude Code hook event name, forwarded on the legacy wire format,
     /// with the version of the installed entry that ran it, when it says.
     case hook(event: String, hooksVersion: Int?)
@@ -50,6 +52,7 @@ enum ControlArgs {
         case unexpectedArgument(String)
         case unknownFlag(String)
         case unknownAgent(String)
+        case badLineCount(String)
     }
 
     static var usage: String {
@@ -65,6 +68,9 @@ enum ControlArgs {
           montty tab     status  <text>    montty tab     status  --reset
           montty tab     new   [--dir <path>] [--name <text>] [--focus]
                                [--claude <prompt>]
+          montty tab     list  [--json]
+          montty tab     read  <tab> [--surface <id>] [--lines <n>]
+          montty tab     close <tab> [--force]
           montty surface status <working|waiting|idle|clear>
           montty surface resume-command <cmd>
                                            montty surface resume-command --reset
@@ -83,6 +89,13 @@ enum ControlArgs {
         what it is doing now or waiting for, at most \(TabText.maxCharacters) characters each. With no
         value they print the current text. `surface status` is the separate
         working/waiting/idle indicator.
+
+        `tab list`, `tab read` and `tab close` act on the other tabs, in every window,
+        and work only from a tab the user has made an orchestrator. <tab> is a tab id,
+        an id prefix of at least eight characters, or an exact name. `tab read` prints
+        the last --lines lines of the focused pane, or of the pane --surface names:
+        \(ScreenText.defaultLines) by default, at most \(ScreenText.maxLines). `tab close` refuses a tab whose
+        session is working unless --force is given, and never closes the tab that ran it.
 
         <spec> is 1 to 3 comma-separated stops. A stop is a palette name
         (green, brightMagenta, neutralBright) or a six-digit hex value with
@@ -185,12 +198,24 @@ enum ControlArgs {
             return .success(.hook(event: arguments[1], hooksVersion: hooksVersion(in: arguments)))
         case "install-hooks", "uninstall-hooks":
             return parseHookSettings(first, arguments: arguments)
-        case "tab" where arguments.count >= 2 && arguments[1] == "new":
-            return parseNewTab(Array(arguments.dropFirst(2)))
+        case "tab" where arguments.count >= 2 && tabVerbs.contains(arguments[1]):
+            return parseTabVerb(arguments[1], Array(arguments.dropFirst(2)))
         case "tint-strength":
             return parseTintStrength(arguments: arguments)
         default:
             return nil
+        }
+    }
+
+    /// The `tab` verbs that take flags of their own rather than one value.
+    private static let tabVerbs: Set<String> = ["new", "list", "read", "close"]
+
+    private static func parseTabVerb(_ verb: String, _ rest: [String]) -> Result<ParsedInvocation, UsageError> {
+        switch verb {
+        case "new": return parseNewTab(rest)
+        case "list": return parseListTabs(rest)
+        case "read": return parseReadTab(rest)
+        default: return parseCloseTab(rest)
         }
     }
 
@@ -275,6 +300,69 @@ enum ControlArgs {
             }
         }
         return .success(.control(.newTab(spec)))
+    }
+
+    private static func parseListTabs(_ flags: [String]) -> Result<ParsedInvocation, UsageError> {
+        var json = false
+        for flag in flags {
+            guard flag == "--json" else {
+                return .failure(flag.hasPrefix("-") ? .unknownFlag(flag) : .unexpectedArgument(flag))
+            }
+            json = true
+        }
+        return .success(.listTabs(json: json))
+    }
+
+    /// `tab read <tab> [--surface <id>] [--lines <n>]`. The tab is the one
+    /// argument that is not a flag; a flag's value is the argument after it.
+    private static func parseReadTab(_ arguments: [String]) -> Result<ParsedInvocation, UsageError> {
+        var tab: String?
+        var request = TabReadRequest(tab: "")
+        var index = 0
+        while index < arguments.count {
+            let argument = arguments[index]
+            index += 1
+            switch argument {
+            case "--surface", "--lines":
+                guard index < arguments.count else { return .failure(.missingValue(argument)) }
+                let value = arguments[index]
+                index += 1
+                if argument == "--surface" {
+                    request.surface = value
+                } else {
+                    guard let count = Int(value), (1...ScreenText.maxLines).contains(count) else {
+                        return .failure(.badLineCount(value))
+                    }
+                    request.lines = count
+                }
+            case _ where argument.hasPrefix("-"):
+                return .failure(.unknownFlag(argument))
+            default:
+                guard tab == nil else { return .failure(.unexpectedArgument(argument)) }
+                tab = argument
+            }
+        }
+        guard let tab else { return .failure(.missingValue("tab")) }
+        request.tab = tab
+        return .success(.control(.readTab(request)))
+    }
+
+    private static func parseCloseTab(_ arguments: [String]) -> Result<ParsedInvocation, UsageError> {
+        var tab: String?
+        var force = false
+        for argument in arguments {
+            if argument == "--force" {
+                force = true
+            } else if argument.hasPrefix("-") {
+                return .failure(.unknownFlag(argument))
+            } else if tab == nil {
+                tab = argument
+            } else {
+                return .failure(.unexpectedArgument(argument))
+            }
+        }
+        guard let tab else { return .failure(.missingValue("tab")) }
+        return .success(.control(.closeTab(TabCloseRequest(tab: tab, force: force))))
     }
 
     private static func parseName(_ value: String?) -> Result<ParsedInvocation, UsageError> {

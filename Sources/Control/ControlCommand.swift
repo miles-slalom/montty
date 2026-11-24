@@ -41,6 +41,12 @@ enum ControlCommand: Equatable {
     /// way `setTintStrength` is: it touches no tab's state, so `AppDelegate`
     /// handles it before a command reaches `ControlService`.
     case newTab(NewTab)
+    /// Every tab in every window. Orchestrator tabs only.
+    case listTabs
+    /// Another tab's terminal text. Orchestrator tabs only.
+    case readTab(TabReadRequest)
+    /// Close another tab. Orchestrator tabs only.
+    case closeTab(TabCloseRequest)
     case info
 }
 
@@ -50,6 +56,10 @@ enum ControlError: String, Codable, Equatable, Error {
     /// The command reads or changes other tabs, and the tab it came from has
     /// not been made an orchestrator by the user.
     case notOrchestrator = "not an orchestrator tab"
+    case unknownTab = "unknown tab"
+    case ambiguousTab = "ambiguous tab name; use the tab id from `montty tab list`"
+    case cannotCloseOwnTab = "an orchestrator cannot close its own tab"
+    case tabIsWorking = "tab is working; pass --force to close it anyway"
 }
 
 /// Tints are reported as explicit arrays rather than the compact
@@ -101,5 +111,8 @@ struct ControlInfo: Codable, Equatable {
 enum ControlResult: Equatable {
     case applied
     case read(ControlInfo)
+    case tabs([TabListEntry])
+    case screen(ScreenRead)
+    case closed(tabID: String)
     case rejected(ControlError)
 }

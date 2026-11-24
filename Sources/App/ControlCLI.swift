@@ -31,6 +31,8 @@ enum ControlCLI {
             runShowColor(scope: scope, surface: surface, socketPath: socketPath)
         case .showTabText(let field):
             runShowTabText(field, surface: surface, socketPath: socketPath)
+        case .listTabs(let json):
+            runListTabs(json: json, surface: surface, socketPath: socketPath)
         case .hook(let event, let hooksVersion):
             runHook(event: event, hooksVersion: hooksVersion, surface: surface, socketPath: socketPath)
         case .control(let command):
@@ -52,7 +54,7 @@ enum ControlCLI {
             runHookSettings(agent: agent, install: true)
         case .uninstallHooks(let agent):
             runHookSettings(agent: agent, install: false)
-        case .control, .showColor, .showTabText, .hook:
+        case .control, .showColor, .showTabText, .listTabs, .hook:
             return
         }
     }
@@ -92,6 +94,8 @@ enum ControlCLI {
             return "unexpected argument \"\(value)\"; quote a value that contains spaces"
         case .unknownFlag(let value): return "unknown flag \"\(value)\""
         case .unknownAgent(let value): return "unknown agent \"\(value)\" (supported: claude)"
+        case .badLineCount(let value):
+            return "not a line count between 1 and \(ScreenText.maxLines): \"\(value)\""
         }
     }
 
@@ -208,9 +212,20 @@ enum ControlCLI {
     /// `surface_id`, and the matching decode strategy restores that as
     /// `surfaceId`, which no longer matches the property.
     private static func requestInfo(surface: String, socketPath: String) -> [String: Any] {
-        let request = ControlRequest(surface: surface, command: .info)
+        sendRequest(.info, surface: surface, socketPath: socketPath).parsed
+    }
+
+    /// Sends one command and returns montty's reply, as bytes and parsed. Exits
+    /// with the reason when montty is not reachable or refuses the command.
+    private static func sendRequest(
+        _ command: ControlCommand, surface: String, socketPath: String
+    ) -> (data: Data, parsed: [String: Any]) {
+        let request = ControlRequest(surface: surface, command: resolvingDirectory(of: command))
         guard let payload = try? request.encoded() else {
             fail("could not encode the request", .usage)
+        }
+        guard payload.count <= ControlTransport.maxRequestBytes else {
+            fail("request is larger than \(ControlTransport.maxRequestBytes) bytes", .usage)
         }
         let reply: Data
         switch ControlTransport.roundTrip(payload, socketPath: socketPath, expectReply: true) {
@@ -225,7 +240,7 @@ enum ControlCLI {
         guard let parsed, parsed["ok"] as? Bool == true else {
             fail(parsed?["error"] as? String ?? "request rejected", .rejected)
         }
-        return parsed
+        return (reply, parsed)
     }
 
     /// A `--dir` is relative to where the caller ran this, which the app cannot
@@ -245,32 +260,33 @@ enum ControlCLI {
     }
 
     private static func runControl(command: ControlCommand, surface: String, socketPath: String) -> Never {
-        let request = ControlRequest(surface: surface, command: resolvingDirectory(of: command))
-        guard let payload = try? request.encoded() else {
-            fail("could not encode the request", .usage)
-        }
-        guard payload.count <= ControlTransport.maxRequestBytes else {
-            fail("request is larger than \(ControlTransport.maxRequestBytes) bytes", .usage)
-        }
-
-        let reply: Data
-        switch ControlTransport.roundTrip(payload, socketPath: socketPath, expectReply: true) {
-        case .success(let data) where !data.isEmpty:
-            reply = data
-        case .success:
-            fail(ControlTransportError.disconnected.message, .notRunning)
-        case .failure(let error):
-            fail(error.message, .notRunning)
-        }
-
-        let parsed = (try? JSONSerialization.jsonObject(with: reply)) as? [String: Any]
-        guard parsed?["ok"] as? Bool == true else {
-            fail(parsed?["error"] as? String ?? "request rejected", .rejected)
-        }
-        if case .info = command {
-            FileHandle.standardOutput.write(reply)
+        let reply = sendRequest(command, surface: surface, socketPath: socketPath)
+        switch command {
+        case .info:
+            FileHandle.standardOutput.write(reply.data)
             FileHandle.standardOutput.write(Data("\n".utf8))
+        case .readTab:
+            print(reply.parsed["text"] as? String ?? "")
+        case .closeTab:
+            print("closed \(reply.parsed["tab_id"] as? String ?? "")")
+        default:
+            break
         }
+        exit(ExitCode.ok.rawValue)
+    }
+
+    /// `tab list`: the reply as JSON for a program, or a table for a person.
+    private static func runListTabs(json: Bool, surface: String, socketPath: String) -> Never {
+        let reply = sendRequest(.listTabs, surface: surface, socketPath: socketPath)
+        if json {
+            FileHandle.standardOutput.write(reply.data)
+            FileHandle.standardOutput.write(Data("\n".utf8))
+            exit(ExitCode.ok.rawValue)
+        }
+        guard let tabs = TabListEntry.decodeReply(reply.data) else {
+            fail("montty sent a tab list this client cannot read", .rejected)
+        }
+        print(TabListFormatter.table(tabs))
         exit(ExitCode.ok.rawValue)
     }
 

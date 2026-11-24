@@ -179,6 +179,8 @@ enum HookServer {
         case .invalidNewTab:
             return "new tab needs an absolute directory and a prompt of at most "
                 + "\(NewTab.maxPromptCharacters) characters with no NUL bytes"
+        case .invalidTabRequest:
+            return "name a tab, and keep any line count between 1 and \(ScreenText.maxLines)"
         case .malformed, .legacyHook:
             return "malformed request"
         }
@@ -186,7 +188,7 @@ enum HookServer {
 
     private static func reply(_ response: ControlResponse, to clientFD: Int32) {
         if let out = try? response.encoded() {
-            out.withUnsafeBytes { _ = write(clientFD, $0.baseAddress, $0.count) }
+            _ = ControlTransport.writeAll(out, to: clientFD)
         }
     }
 
@@ -210,6 +212,9 @@ enum HookServer {
             ) {
             case .applied: response = .ok
             case .read(let info): response = .info(info)
+            case .tabs(let entries): response = .tabs(entries)
+            case .screen(let read): response = .screen(read)
+            case .closed(let tabID): response = .closed(tabID: tabID)
             case .rejected(let error): response = .failure(error.rawValue)
             }
         }

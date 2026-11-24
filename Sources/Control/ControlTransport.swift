@@ -55,6 +55,21 @@ enum ControlTransport {
         (try? JSONSerialization.jsonObject(with: data)) != nil
     }
 
+    /// Writes all of `data`, looping over the partial writes a socket makes
+    /// when a reply is larger than its buffer. False when the peer went away or
+    /// stopped reading before the last byte went out.
+    static func writeAll(_ data: Data, to descriptor: Int32) -> Bool {
+        data.withUnsafeBytes { raw in
+            var sent = 0
+            while sent < raw.count {
+                let written = write(descriptor, raw.baseAddress!.advanced(by: sent), raw.count - sent)
+                if written <= 0 { return false }
+                sent += written
+            }
+            return true
+        }
+    }
+
     /// A missing or wedged socket should fail fast, so the send side keeps a
     /// tight timeout. The receive side has to outlast the server's own 2s
     /// main-thread ceiling, or a montty that is merely busy -- and about to

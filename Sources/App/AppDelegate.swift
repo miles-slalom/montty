@@ -476,6 +476,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, Observab
             apply(useCases.openTab(spec, fromMonttyID: monttyID))
             return .applied
         }
+        // Listing, reading and closing other tabs belongs to orchestrator tabs.
+        if let monttyID = tab.surfaceToMonttyID[surfaceID],
+           let result = applyOrchestratorCommand(command, callerMonttyID: monttyID) {
+            return result
+        }
         return tab.applyControl(
             command, surfaceID: surfaceID, repoColorOverrides: &repoColorOverrides
         )

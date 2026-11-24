@@ -77,8 +77,8 @@ enum ControlService {
             // so this switch stays exhaustive over ControlCommand.
             return .applied
 
-        case .newTab:
-            // Opens a tab rather than changing one. AppDelegate.applyControl
+        case .newTab, .listTabs, .readTab, .closeTab:
+            // Open, list, read or close tabs rather than changing one. AppDelegate.applyControl
             // handles it before a command ever reaches here; this case exists
             // only so this switch stays exhaustive over ControlCommand.
             return .applied
