@@ -443,6 +443,36 @@ bump version="":
     git push origin HEAD:main
     git push origin "refs/tags/$version"
 
+# Build a Release app and package it as a DMG for this fork, named for its bundle (Montty-miles). It is
+# ad-hoc signed and not notarized, which is how the fork's releases are made: `bump` pushes to origin, which
+# is upstream, and the Release workflow needs a runner the fork does not have. The version must already be
+# in Resources/Info.plist. Usage: just fork-dmg 0.7.0-miles.2
+fork-dmg version: generate
+    #!/usr/bin/env bash
+    set -euo pipefail
+    xcodebuild -project montty.xcodeproj -scheme montty -configuration Release build SYMROOT={{build_dir}}
+    app="{{build_dir}}/Release/Montty.app"
+    plist="$app/Contents/Info.plist"
+    name=$(/usr/libexec/PlistBuddy -c "Print :CFBundleName" "$plist")
+    built=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$plist")
+    if [ "$built" != "{{version}}" ]; then
+        echo "The built app is $built, not {{version}}; set the version in Resources/Info.plist first." >&2
+        exit 1
+    fi
+    staging=$(mktemp -d)
+    trap 'rm -rf "$staging"' EXIT
+    # The folder is named for the bundle, so it installs beside a stock Montty.app. The executable inside
+    # keeps its name: `montty` resolves on PATH only because of it.
+    ditto "$app" "$staging/$name.app"
+    ln -s /Applications "$staging/Applications"
+    codesign --force --deep --sign - "$staging/$name.app"
+    codesign --verify --deep --strict "$staging/$name.app"
+    dmg="{{build_dir}}/$name-{{version}}.dmg"
+    rm -f "$dmg"
+    hdiutil create -volname "$name" -srcfolder "$staging" -ov -format UDZO "$dmg"
+    echo "$dmg"
+    shasum -a 256 "$dmg"
+
 # Delete a GitHub release and re-tag the current commit to re-trigger release workflow
 retag tag:
     #!/usr/bin/env bash
