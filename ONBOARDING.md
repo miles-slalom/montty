@@ -73,7 +73,8 @@ just setup && just run
 - [README.md](./README.md) -- user-facing feature list and install instructions
 - [docs/architecture.md](./docs/architecture.md) -- the use case / shell boundary and what has crossed it
 - [docs/debug-server.md](./docs/debug-server.md) -- full debug HTTP API (`just inspect-*`)
-- [docs/montty-cli.md](./docs/montty-cli.md) -- the `montty` CLI for tab colors, names, and activity status
+- [docs/montty-cli.md](./docs/montty-cli.md) -- the `montty` CLI for tab colors, names, activity status, missions, orchestrator commands and the dashboard
+- [docs/orchestrator-guide.md](./docs/orchestrator-guide.md) -- writing a skill for an orchestrator tab; [docs/spec/spec-orchestrator.md](./docs/spec/spec-orchestrator.md) is the behavior it relies on
 - [docs/spec/contract.md](./docs/spec/contract.md) -- project contract and phase plan
 - [docs/spec/ghostty-binding-adaptation.md](./docs/spec/ghostty-binding-adaptation.md) -- upgrading Ghostty, and the MONTTY adaptations to the copied bindings
 - [docs/spec/progress.md](./docs/spec/progress.md) -- phase-by-phase progress log

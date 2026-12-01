@@ -326,6 +326,71 @@ representations each one carries. Useful for diagnosing a stale icon cache.
 curl -s localhost:9876/icon | jq .
 ```
 
+### GET /menu-state
+
+The View menu's items and whether each is checked, after the menu has updated itself
+as it does when opened.
+
+```bash
+curl -s localhost:9876/menu-state | jq .
+```
+
+### POST /menu-invoke
+
+Click a View menu item by `?title=`, through the action a click runs.
+
+```bash
+curl -s -X POST 'localhost:9876/menu-invoke?title=Compact%20Tabs' | jq .
+```
+
+### POST /orchestrator
+
+Make the tab `?tab=<tab id>` an orchestrator, or with `&on=0` take the role away,
+through the call the tab's context menu makes. This is how a test grants the role,
+since no CLI command can.
+
+```bash
+curl -s -X POST "localhost:9876/orchestrator?tab=$TAB" | jq .
+```
+
+### GET /dashboard
+
+The snapshot the dashboard would show right now, as JSON, whether or not its window is
+open: every tab in every window in dashboard order, the counts, the panel and the
+events.
+
+### POST /dashboard-open
+
+Open the dashboard window, as Window > Dashboard does.
+
+### POST /dashboard-click
+
+Click row `?index=` (from 0) of the dashboard's table, in the page, so the click goes
+through the page's own handler, the message bridge and the app.
+
+```bash
+curl -s -X POST 'localhost:9876/dashboard-click?index=0' | jq .
+```
+
+### GET /dashboard-screenshot
+
+The dashboard page as a PNG. The web view renders itself, so this works when the window
+is behind others or the app is not in front, where a capture of the window can come
+back blank.
+
+```bash
+curl -s localhost:9876/dashboard-screenshot -o dashboard.png
+```
+
+### POST /dashboard-eval
+
+Run the request body as JavaScript in the dashboard page and return the result, for
+checking what the page holds.
+
+```bash
+curl -s -X POST localhost:9876/dashboard-eval -d "document.querySelectorAll('#tabs tbody tr').length"
+```
+
 ### POST /quit
 
 Quit the app through the same path `Cmd-Q` takes, including the pre-quit
@@ -360,6 +425,12 @@ curl -s -X POST localhost:9876/quit | jq .
 | `just inspect-palette` | Show the tab palette and config errors |
 | `just inspect-session` | Show the session snapshot montty would write right now |
 | `just inspect-icon` | Show app icon state |
+| `just inspect-menu` | Show the View menu items and their checkmarks |
+| `just inspect-menu-invoke <title>` | Click a View menu item |
+| `just inspect-dashboard` | Show the dashboard's snapshot |
+| `just inspect-dashboard-open` | Open the dashboard window |
+| `just inspect-dashboard-click <index>` | Click row N of the dashboard's table |
+| `just inspect-dashboard-screenshot [file]` | Save the dashboard page as a PNG |
 | `just inspect-quit` | Quit through the real `Cmd-Q` path, saving the session |
 | `just inspect-shells` | List every process descended from a dev-build montty -- no HTTP endpoint; reads the process table, rooted at `just dev-pids` |
 

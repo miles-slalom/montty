@@ -33,6 +33,14 @@ montty tab     color <spec>          montty tab     color --reset
 montty repo    color <spec>          montty repo    color --reset
 montty tab     name  <text>          montty tab     name  --reset
 montty tab     new   [--dir <path>] [--name <text>] [--focus] [--claude <prompt>]
+                     [--mission <text>] [--json] [--session-name <text>] [--no-session-name]
+montty tab     mission <text>        montty tab     mission --reset
+montty tab     status  <text>        montty tab     status  --reset
+montty tab     list  [--json]                           (orchestrator tabs only)
+montty tab     read  <tab> [--surface <id>] [--lines <n>]   (orchestrator tabs only)
+montty tab     close <tab> [--force]                    (orchestrator tabs only)
+montty dashboard open | clear | event <text>            (orchestrator tabs only)
+montty dashboard set --file <path>   montty dashboard set -   (orchestrator tabs only)
 montty surface status <working|waiting|idle|clear>
 montty surface resume-command <cmd>  montty surface resume-command --reset
 montty info
@@ -81,10 +89,21 @@ system accessibility permission.
 | `--name <text>` | the tab's name (256 characters at most) |
 | `--claude <prompt>` | run `claude` in the tab, seeded with `<prompt>` as its first message. `--claude ""` runs it with no prompt |
 | `--focus` | select the new tab. Without it the tab opens in the background and you stay where you are |
+| `--mission <text>` | the tab's mission, set before its session starts (see [Mission and status](#mission-and-status)) |
+| `--session-name <text>` | with `--claude`, what the Claude session is called. Default: the tab's `--name` |
+| `--no-session-name` | with `--claude`, leave the session unnamed even though the tab has a name |
+| `--json` | print `{"ok":true,"tab_id":...,"surface_id":...}` instead of just the tab id |
 
 The tab goes at the end of the window's tabs. It is an ordinary pane in an
 ordinary login shell, so it reports its own status through the Claude Code
 hooks and shows its own icon in the sidebar.
+
+The command prints the new tab's id, which is what `tab read` and `tab close` take.
+With `--claude` and `--name`, Claude is started as `claude -n <name>`, so the session
+is called what the sidebar calls the tab and another session can reach it by that
+name. The session name, like the prompt, goes in an environment variable
+(`MONTTY_SESSION_NAME`) and never into the typed line. `--session-name` and
+`--no-session-name` apply only with `--claude`, and cannot be given together.
 
 A prompt can be anything, including multiple lines, quotes, `$(...)`, and a
 leading `-`. It never passes through the shell's parser: it goes to the new
@@ -95,6 +114,81 @@ is `claude -- "$MONTTY_SEED"`. The prompt is capped at 100,000 characters.
 montty tab new --name "review" --dir ~/work/montty --claude "review the last commit for bugs"
 montty tab new --claude "$(cat brief.md)" --focus
 ```
+
+## Mission and status
+
+Every tab carries two one-line texts that the session running in it keeps current:
+a **mission** (what the tab is for) and a **status** (what it is doing now, and when
+it is stuck, what exactly it waits for).
+
+```bash
+montty tab mission "Write the ticket for ABC-123"
+montty tab status "Waiting on the reviewer to approve the draft"
+montty tab status            # print the current text
+montty tab status --reset
+montty info | jq '{mission, status_text, waiting_reason}'
+```
+
+Whitespace, newlines included, collapses to one space, and text that is empty after
+that clears the field. Over 200 characters is rejected (exit 1), not cut. Both are
+saved with the session, shown as the row's tooltip, and on a normal row the status
+is a line under the repository. This is separate from `montty surface status`, which
+sets the working/waiting/idle indicator.
+
+When a Claude session is waiting, `montty info` also reports `waiting_reason`: the
+message from Claude's notification, such as that it needs permission to run a tool.
+It lasts only while the pane waits.
+
+## Orchestrator tabs
+
+A tab is an **orchestrator** when you make it one: right-click it in the sidebar and
+choose **Orchestrator Tab**. There is no CLI command for that, on purpose, because
+the role lets a session read other tabs' terminals. `montty info` reports
+`is_orchestrator`. From an orchestrator tab:
+
+```bash
+montty tab list                       # a table of every tab in every window
+montty tab list --json | jq '.tabs[] | select(.activity == "waiting")'
+montty tab read ABC-123-plan --lines 100
+montty tab read 2F6B7C1E --surface <pane id>
+montty tab close ABC-123-ticket
+montty tab close ABC-123-dev --force  # even though a session in it is working
+```
+
+A `<tab>` is a tab id, the first eight or more characters of one, or an exact tab
+name, matched across all windows. A name two tabs share is refused as ambiguous; use
+the id from `tab list`.
+
+- `tab read` prints the last `--lines` lines of a pane's text, scrollback included:
+  the focused pane unless `--surface` names another in that tab. 200 by default, 5000
+  at most. It can be up to half a second behind the screen.
+- `tab close` closes without asking. It refuses a tab whose session is working unless
+  `--force`, and never closes the tab that ran it.
+- Every one of these exits 1 with `not an orchestrator tab` from any other tab.
+
+See [orchestrator-guide.md](orchestrator-guide.md) for building a skill on them, and
+[spec/spec-orchestrator.md](spec/spec-orchestrator.md) for the full behavior.
+
+## The dashboard
+
+**Window > Dashboard** opens a window showing every tab in every window: counts of
+waiting, idle and working tabs, then a table ordered by who needs you, with each tab's
+status, mission and how long it has waited. Click a row to go to that tab. An
+orchestrator can add a panel and events:
+
+```bash
+montty dashboard set --file panel.html     # replace the panel with HTML
+cat panel.html | montty dashboard set -
+montty dashboard clear
+montty dashboard event "ABC-123 moved to review"
+montty dashboard open                      # bring the window up, without taking the keyboard
+```
+
+The panel is at most 256 KiB of UTF-8. The HTML is read by the CLI, from a file or
+standard input, and never taken from the command line. A panel that is too large, is
+not UTF-8 or cannot be read exits 64 before anything is sent. The panel is shown in a
+sandbox: **no scripts run and nothing is loaded from the network**; styling works.
+The window reopens, with its panel, after a restart.
 
 ## Examples
 
@@ -110,10 +204,10 @@ montty info | jq -r .git.branch
 | exit | meaning |
 |---|---|
 | 0 | ok |
-| 1 | montty rejected the request (unknown surface, not in a repo, tab name over 256 characters, invalid resume command, a new-tab prompt that is too long or holds a NUL byte, a settings file that is not a JSON object) |
+| 1 | montty rejected the request (unknown surface, not in a repo, tab name over 256 characters, mission or status over 200, invalid resume command, a new-tab prompt that is too long or holds a NUL byte, a settings file that is not a JSON object, or a command that needs an orchestrator tab, a tab that does not exist or is ambiguous, a close of a working tab without `--force` or of the caller's own tab) |
 | 2 | not running inside a montty pane |
 | 3 | montty is not reachable: not running, or busy and refusing connections |
-| 64 | usage error: unknown verb or property or flag, bad color spec, extra arguments, a `--dir` that is not a directory, request over 1 MiB |
+| 64 | usage error: unknown verb or property or flag, bad color spec, extra arguments, a `--dir` that is not a directory, a `--lines` outside 1 to 5000, a dashboard panel file that is too large, not UTF-8 or unreadable, request over 1 MiB |
 
 ## Claude Code hooks
 

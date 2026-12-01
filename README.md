@@ -14,11 +14,14 @@ A macOS terminal app built on [GhosttyKit](https://github.com/ghostty-org/ghostt
 - Click any minimap pane to jump directly to that surface
 - Git branch and directory info in tab sidebar
 - Claude Code status indicators, ranked by how much they want you: a `?` badge for waiting, which holds until you type in that pane, a solid star for idle, and a dim, slowly breathing star for working (see [Claude Code hooks](#claude-code-hooks))
-- Compact tabs (View → Toggle Compact Tabs) swap the minimap for a single status icon beside the tab name, so a dozen Claude sessions fit in the sidebar; a tab with several panes shows its most urgent one
+- Compact tabs (View → Compact Tabs, checked while on) swap the minimap for a single status icon beside the tab name, so a dozen Claude sessions fit in the sidebar; a tab with several panes shows its most urgent one. Every compact row is washed in its tab's color, so tabs stay tellable apart at a glance
+- A mission and a status line on every tab, set by the Claude session in it (`montty tab mission`, `montty tab status`), shown as the row's tooltip and under the repository on normal rows. A waiting tab also says what it is waiting for
+- Orchestrator tabs: mark a tab (right-click → Orchestrator Tab) and a Claude session in it can list every tab in every window, read their terminals, open tabs and close finished ones. montty supplies the tools; the workflow is a skill you write (see [docs/orchestrator-guide.md](docs/orchestrator-guide.md))
+- A dashboard window (Window → Dashboard) showing every tab in every window at once, waiting first, with what each is doing and how long it has waited. Click a row to go to that tab. An orchestrator can add a sandboxed panel and a feed of events
 - Standard Ghostty theming from `~/.config/ghostty/config`
 - Multiple windows from one process, opened with `Cmd-N`, each owning its own tabs. Drag a tab to reorder it, onto another window's sidebar to move it there, or out onto empty space to open it in a window of its own. A line shows where it will land, and its shells keep running
 - The `montty` CLI for setting colors, names, and activity status, and for opening tabs, from a shell or a script (see [docs/montty-cli.md](docs/montty-cli.md))
-- `montty tab new --claude "<prompt>"` opens a tab running Claude Code seeded with a prompt, so a session can start more work without driving the GUI or needing accessibility permission
+- `montty tab new --claude "<prompt>"` opens a tab running Claude Code seeded with a prompt, so a session can start more work without driving the GUI or needing accessibility permission. It prints the new tab's id, and names the Claude session after the tab
 - Colors resolving surface, then tab, then repo, then the automatic git signature, with repo colors shared across every tab in a repo
 - Gradient tints of up to three stops, with a worktree's gradient carrying its parent repo's colors on the leading edge and its own color on the trailing edge
 - Opening the focused pane's directory in an editor (`Cmd-Shift-E`)

@@ -58,7 +58,7 @@ Build "montty" -- a macOS terminal app on top of GhosttyKit (MIT licensed) with:
 - Analytics, telemetry, or crash reporting
 - Auto-update (Sparkle)
 - Config file for tab settings (tab state is persisted automatically)
-- CLI tool
+- ~~CLI tool~~ -- added since this contract was written; see `docs/montty-cli.md`
 - iOS/iPadOS support
 
 ## Technical Approach
