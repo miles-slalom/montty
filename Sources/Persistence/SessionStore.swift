@@ -131,15 +131,17 @@ final class SessionStore {
     }
 
     /// Where session state lives. `MONTTY_SESSION_DIR` overrides the default so a
-    /// Justfile-launched build cannot overwrite the installed app's session.
+    /// Justfile-launched build cannot overwrite the installed app's session. The
+    /// default folder is named for the build, so a renamed build keeps its own.
     static func resolveDirectory(
-        environment: [String: String] = ProcessInfo.processInfo.environment
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        identity: AppIdentity = .stock
     ) -> URL {
         if let override = environment["MONTTY_SESSION_DIR"], !override.isEmpty {
             return URL(fileURLWithPath: (override as NSString).expandingTildeInPath)
         }
         return FileManager.default.urls(
             for: .applicationSupportDirectory, in: .userDomainMask
-        ).first!.appendingPathComponent("montty")
+        ).first!.appendingPathComponent(identity.sessionDirectoryName)
     }
 }

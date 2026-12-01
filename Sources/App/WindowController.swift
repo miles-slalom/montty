@@ -41,7 +41,7 @@ final class WindowController: NSObject, NSWindowDelegate {
     /// distinguishable in the Window menu and in Mission Control.
     func syncTitle() {
         let name = model.tabStore.activeTab?.displayName ?? ""
-        window.title = name.isEmpty ? "Montty" : name
+        window.title = name.isEmpty ? AppIdentity.current.displayName : name
     }
 
     func windowDidBecomeKey(_ notification: Notification) {

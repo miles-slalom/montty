@@ -77,7 +77,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, GhosttyAppDelegate, Observab
 
     /// Session persistence. Not private: `AppDelegate+WindowLifecycle.swift`
     /// saves through this on every window close.
-    let sessionStore = SessionStore()
+    let sessionStore = SessionStore(directory: SessionStore.resolveDirectory(identity: .current))
 
     override init() {
         // Point GhosttyKit at our bundled resources (terminfo + shell

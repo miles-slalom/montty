@@ -21,8 +21,9 @@ enum ControlCLI {
             fail("not running inside a montty pane", .notInPane)
         }
 
-        let socketPath = environment["MONTTY_SOCKET"]
-            ?? NSTemporaryDirectory() + "montty-hook.sock"
+        let socketPath = AppIdentity.current.socketPath(
+            environment: environment, temporaryDirectory: NSTemporaryDirectory()
+        )
 
         switch invocation {
         case .version, .help, .installHooks, .uninstallHooks:

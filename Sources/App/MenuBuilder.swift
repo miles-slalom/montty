@@ -40,7 +40,7 @@ enum MenuBuilder {
     private static func buildAppMenu() -> NSMenuItem {
         let menu = NSMenu()
         menu.addItem(
-            withTitle: "About Montty",
+            withTitle: "About \(AppIdentity.current.displayName)",
             action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
             keyEquivalent: "")
         menu.addItem(.separator())
@@ -54,7 +54,7 @@ enum MenuBuilder {
         menu.addItem(.separator())
 
         menu.addItem(
-            withTitle: "Hide Montty",
+            withTitle: "Hide \(AppIdentity.current.displayName)",
             action: #selector(NSApplication.hide(_:)),
             keyEquivalent: "h")
         let hideOthers = NSMenuItem(
@@ -70,7 +70,7 @@ enum MenuBuilder {
         menu.addItem(.separator())
 
         menu.addItem(
-            withTitle: "Quit Montty",
+            withTitle: "Quit \(AppIdentity.current.displayName)",
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q")
 
