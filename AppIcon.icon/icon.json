@@ -7,6 +7,11 @@
       "hidden" : false,
       "layers" : [
         {
+          "glass" : false,
+          "image-name" : "monogram.png",
+          "name" : "monogram"
+        },
+        {
           "blend-mode" : "multiply",
           "fill" : "automatic",
           "glass" : false,
